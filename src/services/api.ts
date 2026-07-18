@@ -20,6 +20,9 @@ const getApiBase = () => {
   if (isLocal) {
     return "http://localhost:8787/api/v1";
   }
+  if (window.location.hostname === "controle-lacres.marcossoarescv.workers.dev") {
+    return "https://controle-lacres-api.marcossoarescv.workers.dev/api/v1";
+  }
   // Se estiver em produção e o usuário não definiu VITE_API_URL na build do Pages/Vercel,
   // tentamos assumir caminhos relativos de proxy reverso.
   return "/api/v1";
