@@ -44,15 +44,15 @@ function ReportPage() {
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Relatório final</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Relatório final</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           <StatusBadge status={order.status} />
-          <button onClick={() => window.print()} className="flex items-center gap-1 rounded-md bg-brand px-3 py-2 text-sm font-medium text-brand-foreground">
-            <Printer size={16} /> Imprimir / PDF
+          <button onClick={() => window.print()} className="flex items-center gap-1.5 rounded-md bg-brand px-3 py-2.5 text-sm font-semibold text-brand-foreground hover:bg-brand/90 transition active:scale-95">
+            <Printer size={16} /> <span className="hidden sm:inline">Imprimir / PDF</span><span className="sm:hidden">PDF</span>
           </button>
         </div>
       </div>
@@ -71,26 +71,28 @@ function ReportPage() {
       </Section>
 
       <Section title="Lacres">
-        <table className="w-full text-sm">
-          <thead className="text-xs text-muted-foreground">
-            <tr><th className="text-left py-1">Posição</th><th className="text-left">Cadastrado</th><th className="text-left">Conferido</th><th className="text-left">Aplicado</th></tr>
-          </thead>
-          <tbody>
-            {ALL_POSITIONS.map((p) => {
-              const exp = order.expectedSeals.find((s) => s.position === p);
-              const ver = exp && order.verifiedSeals.find((v) => v.code === exp.code);
-              const app = order.appliedSeals.find((a) => a.position === p);
-              return (
-                <tr key={p} className="border-t border-panel-border">
-                  <td className="py-1">{POSITION_LABELS[p]}</td>
-                  <td className="font-mono">{exp?.code ?? "—"}</td>
-                  <td className="font-mono">{ver ? "✓ " + exp?.code : "—"}</td>
-                  <td className="font-mono">{app?.code ?? "—"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto -mx-4 px-4">
+          <table className="w-full min-w-[500px] text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr><th className="text-left py-1">Posição</th><th className="text-left">Cadastrado</th><th className="text-left">Conferido</th><th className="text-left">Aplicado</th></tr>
+            </thead>
+            <tbody>
+              {ALL_POSITIONS.map((p) => {
+                const exp = order.expectedSeals.find((s) => s.position === p);
+                const ver = exp && order.verifiedSeals.find((v) => v.code === exp.code);
+                const app = order.appliedSeals.find((a) => a.position === p);
+                return (
+                  <tr key={p} className="border-t border-panel-border">
+                    <td className="py-2">{POSITION_LABELS[p]}</td>
+                    <td className="font-mono py-2">{exp?.code ?? "—"}</td>
+                    <td className="font-mono py-2">{ver ? "✓ " + exp?.code : "—"}</td>
+                    <td className="font-mono py-2">{app?.code ?? "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </Section>
 
       <Section title="Checklist">

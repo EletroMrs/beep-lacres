@@ -39,17 +39,19 @@ function LoadingPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erro"); }
   }
 
-  const inputCls = "w-full rounded-md border border-panel-border bg-background px-2 py-1.5 text-sm";
+  const inputCls = "w-full rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none";
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Registro do carregamento</h1>
-          <div className="text-sm text-muted-foreground">Volume programado: {order.volumeProgramado.toLocaleString("pt-BR")} L</div>
+          <h1 className="text-2xl font-bold tracking-tight">Registro do carregamento</h1>
+          <div className="text-xs text-muted-foreground mt-0.5">Volume programado: {order.volumeProgramado.toLocaleString("pt-BR")} L</div>
         </div>
-        <StatusBadge status={order.status} />
+        <div className="self-start sm:self-auto">
+          <StatusBadge status={order.status} />
+        </div>
       </div>
 
       <div className="rounded-lg border border-panel-border bg-panel p-6">

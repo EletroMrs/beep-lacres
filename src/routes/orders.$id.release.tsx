@@ -65,13 +65,15 @@ function ReleasePage() {
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Liberação da liderança</h1>
-          <div className="text-sm text-muted-foreground">Placa {order.placa} · Tanque {order.tanque} · Produto {order.produtoCodigo} · Lote {order.lote}</div>
+          <h1 className="text-2xl font-bold tracking-tight">Liberação da liderança</h1>
+          <div className="text-xs text-muted-foreground mt-0.5">Placa {order.placa} · Tanque {order.tanque} · Produto {order.produtoCodigo} · Lote {order.lote}</div>
         </div>
-        <StatusBadge status={order.status} />
+        <div className="self-start sm:self-auto">
+          <StatusBadge status={order.status} />
+        </div>
       </div>
 
       {!isLeader && (
@@ -83,30 +85,30 @@ function ReleasePage() {
       <div className="rounded-lg border border-panel-border bg-panel p-6">
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {CHECKS.map(([k, label]) => (
-            <label key={k} className="flex cursor-pointer items-center gap-3 rounded border border-panel-border bg-panel-elev px-3 py-2">
+            <label key={k} className="flex cursor-pointer items-center gap-3 rounded border border-panel-border bg-panel-elev px-3 py-3 transition active:scale-[0.99] active:bg-panel-elev/80">
               <input
                 type="checkbox"
                 checked={!!checks[k]}
                 onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })}
-                className="h-4 w-4"
+                className="h-5 w-5 rounded border-panel-border text-brand focus:ring-brand focus:ring-offset-0 bg-background"
               />
-              <span className="text-sm">{label}</span>
+              <span className="text-sm font-semibold">{label}</span>
             </label>
           ))}
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 border-t border-panel-border pt-4 md:grid-cols-3">
-          <label className="text-xs">Nome da liderança
-            <input value={leaderName} onChange={(e) => setLeaderName(e.target.value)} className="mt-1 w-full rounded-md border border-panel-border bg-background px-2 py-1.5 text-sm" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nome da liderança
+            <input value={leaderName} onChange={(e) => setLeaderName(e.target.value)} className="mt-1 w-full rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none" />
           </label>
-          <label className="text-xs">RE
-            <input value={leaderRE} onChange={(e) => setLeaderRE(e.target.value)} className="mt-1 w-full rounded-md border border-panel-border bg-background px-2 py-1.5 text-sm" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">RE
+            <input value={leaderRE} onChange={(e) => setLeaderRE(e.target.value)} className="mt-1 w-full rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none" />
           </label>
-          <label className="text-xs">PIN de confirmação
-            <input value={pin} onChange={(e) => setPin(e.target.value)} type="password" placeholder="****" className="mt-1 w-full rounded-md border border-panel-border bg-background px-2 py-1.5 text-sm" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">PIN de confirmação
+            <input value={pin} onChange={(e) => setPin(e.target.value)} type="password" placeholder="****" className="mt-1 w-full rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none" />
           </label>
-          <label className="text-xs md:col-span-3">Observação
-            <textarea value={observation} onChange={(e) => setObservation(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-panel-border bg-background px-2 py-1.5 text-sm" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">Observação
+            <textarea value={observation} onChange={(e) => setObservation(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none" />
           </label>
         </div>
 

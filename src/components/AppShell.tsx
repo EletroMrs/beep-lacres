@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <nav className="ml-4 flex flex-wrap items-center gap-1">
+          <nav className="ml-4 hidden md:flex items-center gap-1">
             {NAV.map((n) => {
               const active =
                 n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
@@ -74,13 +74,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="ml-auto flex items-center gap-3">
             <div
-              className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ${
-                online ? "bg-success/15 text-success" : "bg-warn/15 text-warn"
+              className={`flex items-center gap-1.5 rounded-md text-xs ${
+                online ? "text-success px-1" : "bg-warn/15 text-warn px-2 py-1"
               }`}
               title={online ? "Online" : "Offline"}
             >
               {online ? <Wifi size={14} /> : <WifiOff size={14} />}
-              {online ? "Online" : "Offline"}
+              {!online && "Offline"}
               {pending > 0 && (
                 <span className="ml-1 rounded bg-warn/20 px-1.5 text-warn">{pending} pend.</span>
               )}
@@ -105,9 +105,34 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1600px] px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-[1600px] px-4 py-6 pb-24 md:pb-6">{children}</main>
 
-      <footer className="border-t border-panel-border bg-panel/60">
+      {/* Bottom Navigation for Mobile */}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-panel-border bg-panel/95 backdrop-blur-md pb-safe md:hidden shadow-lg">
+        <div className="flex h-16 items-center justify-around px-2">
+          {NAV.map((n) => {
+            const active =
+              n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
+            const Icon = n.icon;
+            return (
+              <Link
+                key={n.to}
+                to={n.to}
+                className={`flex flex-col items-center justify-center w-20 py-1 transition active:scale-95 ${
+                  active ? "text-brand" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon size={20} className={active ? "scale-110" : ""} />
+                <span className="mt-1 text-[10px] font-medium tracking-wide">
+                  {n.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      <footer className="border-t border-panel-border bg-panel/60 hidden md:block">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between px-4 py-3 text-xs text-muted-foreground">
           <div>Qualidade • Segurança • Rastreabilidade • Confiança</div>
           <div>Fazer certo, sempre.</div>

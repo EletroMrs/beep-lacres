@@ -48,16 +48,18 @@ function ChecklistPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erro"); }
   }
 
-  const inputCls = "rounded-md border border-panel-border bg-background px-2 py-1.5 text-sm";
+  const inputCls = "rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm focus:border-brand focus:outline-none";
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Checklist da carreta</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Checklist da carreta</h1>
         </div>
-        <StatusBadge status={order.status} />
+        <div className="self-start sm:self-auto">
+          <StatusBadge status={order.status} />
+        </div>
       </div>
 
       {order.status === "bloqueado_checklist" && (
@@ -72,11 +74,13 @@ function ChecklistPage() {
             const resp = order.checklist.responses.find((r) => r.itemId === item.id);
             const isNo = resp?.answer === "nao" && !resp.exceptionApprovedBy;
             return (
-              <div key={item.id} className={`rounded border p-3 ${isNo ? "border-danger bg-danger/5" : "border-panel-border bg-panel-elev"}`}>
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="text-xs text-muted-foreground">{idx + 1}.</div>
-                  <div className="flex-1 text-sm">{item.label}</div>
-                  <div className="flex gap-1">
+              <div key={item.id} className={`rounded border p-3.5 ${isNo ? "border-danger bg-danger/5" : "border-panel-border bg-panel-elev"}`}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2 flex-1">
+                    <span className="text-xs text-muted-foreground mt-0.5">{idx + 1}.</span>
+                    <span className="text-sm font-medium">{item.label}</span>
+                  </div>
+                  <div className="flex gap-1.5 self-end sm:self-auto">
                     {(["sim", "nao", ...(item.allowNA ? ["na"] : [])] as ChecklistAnswer[]).map((a) => (
                       <button
                         key={a}
@@ -86,7 +90,7 @@ function ChecklistPage() {
                             if (obs) void answer(item.id, "nao", obs);
                           } else void answer(item.id, a);
                         }}
-                        className={`rounded px-3 py-1 text-xs font-medium ${
+                        className={`rounded px-4 py-2 text-xs font-semibold transition active:scale-95 ${
                           resp?.answer === a
                             ? a === "sim" ? "bg-success text-background" : a === "nao" ? "bg-danger text-white" : "bg-warn text-background"
                             : "bg-panel text-muted-foreground hover:bg-brand/20"

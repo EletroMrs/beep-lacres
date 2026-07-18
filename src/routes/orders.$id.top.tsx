@@ -40,12 +40,14 @@ function TopPage() {
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Aplicação dos 3 lacres superiores</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Aplicação dos 3 lacres superiores</h1>
         </div>
-        <StatusBadge status={order.status} />
+        <div className="self-start sm:self-auto">
+          <StatusBadge status={order.status} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -55,9 +57,9 @@ function TopPage() {
               const applied = order.appliedSeals.some((a) => a.position === p);
               return (
                 <button key={p} onClick={() => setPos(p)} disabled={applied}
-                  className={`rounded-md border p-2 text-xs font-medium transition ${
+                  className={`rounded-md border p-2.5 text-xs font-semibold transition active:scale-95 ${
                     applied ? "border-success/40 bg-success/10 text-success"
-                      : pos === p ? "border-brand bg-brand/20"
+                      : pos === p ? "border-brand bg-brand/20 text-foreground"
                       : "border-panel-border bg-panel-elev text-muted-foreground hover:border-brand"
                   }`}>{POSITION_LABELS[p]}</button>
               );

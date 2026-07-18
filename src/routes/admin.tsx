@@ -37,8 +37,8 @@ function AdminPage() {
 
       <section className="rounded-lg border border-panel-border bg-panel p-4">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Auditoria — últimos {events.length} eventos</h2>
-        <div className="max-h-[500px] overflow-y-auto">
-          <table className="w-full text-xs">
+        <div className="max-h-[500px] overflow-y-auto overflow-x-auto -mx-4 px-4">
+          <table className="w-full text-xs min-w-[750px]">
             <thead className="sticky top-0 bg-panel text-muted-foreground">
               <tr>
                 <th className="p-2 text-left">Quando</th>

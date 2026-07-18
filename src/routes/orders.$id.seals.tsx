@@ -60,19 +60,21 @@ function SealsPage() {
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Cadastro dos 7 lacres esperados</h1>
-          <div className="text-sm text-muted-foreground">Placa {order.placa} · Tanque {order.tanque} · {order.destino}</div>
+          <h1 className="text-2xl font-bold tracking-tight">Cadastro dos 7 lacres esperados</h1>
+          <div className="text-xs text-muted-foreground mt-0.5">Placa {order.placa} · Tanque {order.tanque} · {order.destino}</div>
         </div>
-        <StatusBadge status={order.status} />
+        <div className="self-start sm:self-auto">
+          <StatusBadge status={order.status} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-lg border border-panel-border bg-panel p-4">
           <div className="mb-3 text-sm font-medium">Posição a cadastrar</div>
-          <div className="mb-3 grid grid-cols-4 gap-2">
+          <div className="mb-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
             {ALL_POSITIONS.map((p) => {
               const filled = order.expectedSeals.some((s) => s.position === p);
               return (
@@ -80,7 +82,7 @@ function SealsPage() {
                   key={p}
                   onClick={() => setPosition(p)}
                   disabled={filled}
-                  className={`rounded-md border p-2 text-xs font-medium transition ${
+                  className={`rounded-md border p-2.5 text-xs font-semibold transition active:scale-95 ${
                     filled
                       ? "border-success/40 bg-success/10 text-success"
                       : position === p

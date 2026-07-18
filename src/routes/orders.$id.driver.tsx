@@ -40,16 +40,18 @@ function DriverPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erro"); }
   }
 
-  const inputCls = "w-full rounded-md border border-panel-border bg-background px-2 py-1.5 text-sm";
+  const inputCls = "w-full rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none";
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Motorista e saída</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Motorista e saída</h1>
         </div>
-        <StatusBadge status={order.status} />
+        <div className="self-start sm:self-auto">
+          <StatusBadge status={order.status} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 rounded-lg border border-panel-border bg-panel p-6 lg:grid-cols-2">
@@ -65,9 +67,14 @@ function DriverPage() {
         <label className="text-xs">Horário da saída
           <input type="time" value={exitTime} onChange={(e) => setExitTime(e.target.value)} className={inputCls + " mt-1"} />
         </label>
-        <label className="flex items-center gap-2 text-sm lg:col-span-2">
-          <input type="checkbox" checked={docsReceived} onChange={(e) => setDocsReceived(e.target.checked)} />
-          Motorista recebeu os documentos
+        <label className="flex items-center gap-3 rounded border border-panel-border bg-panel-elev px-3 py-3 lg:col-span-2 transition active:scale-[0.99] active:bg-panel-elev/80 cursor-pointer">
+          <input 
+            type="checkbox" 
+            checked={docsReceived} 
+            onChange={(e) => setDocsReceived(e.target.checked)} 
+            className="h-5 w-5 rounded border-panel-border text-brand focus:ring-brand focus:ring-offset-0 bg-background"
+          />
+          <span className="text-sm font-semibold">Motorista recebeu os documentos</span>
         </label>
 
         <SignaturePad label="Assinatura do motorista" value={driverSig} onChange={setDriverSig} />

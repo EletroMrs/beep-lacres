@@ -46,10 +46,6 @@ function NewOrder() {
   });
 
   async function onSubmit(v: Form) {
-    if (actor.profile !== "cadastro" && actor.profile !== "admin") {
-      toast.error("Apenas Cadastro/Expedição ou Admin podem criar ordens.");
-      return;
-    }
     try {
       const order = await createOrder({ ...v, placa: v.placa.toUpperCase() }, actor);
       toast.success(`Ordem ${order.code} criada`);
@@ -59,11 +55,11 @@ function NewOrder() {
     }
   }
 
-  const inputCls = "w-full rounded-md border border-panel-border bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none";
+  const inputCls = "w-full rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none";
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-2xl font-semibold">Nova Ordem de Lacração</h1>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">Nova Ordem de Lacração</h1>
       <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 gap-4 rounded-lg border border-panel-border bg-panel p-6 md:grid-cols-2">
         <Field label="Data" error={errors.data?.message}><input type="date" {...register("data")} className={inputCls} /></Field>
         <Field label="Placa da carreta" error={errors.placa?.message}><input {...register("placa")} className={inputCls} placeholder="ABC1D23" /></Field>
@@ -75,9 +71,9 @@ function NewOrder() {
         <Field label="Lote" error={errors.lote?.message}><input {...register("lote")} className={inputCls} /></Field>
         <Field label="Volume programado (L)" error={errors.volumeProgramado?.message}><input type="number" step="0.01" {...register("volumeProgramado")} className={inputCls} /></Field>
         <Field label="Observações"><textarea rows={2} {...register("observacoes")} className={inputCls} /></Field>
-
-        <div className="md:col-span-2 flex justify-end gap-2">
-          <button type="submit" disabled={isSubmitting} className="rounded-md bg-brand px-6 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50">
+ 
+        <div className="md:col-span-2 flex justify-end gap-2 mt-2">
+          <button type="submit" disabled={isSubmitting} className="w-full md:w-auto rounded-md bg-brand px-6 py-3 md:py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50 transition active:scale-[0.98]">
             Criar ordem
           </button>
         </div>

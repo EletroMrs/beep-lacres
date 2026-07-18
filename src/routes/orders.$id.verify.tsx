@@ -40,13 +40,15 @@ function VerifyPage() {
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-semibold">Conferência inicial da produção</h1>
-          <div className="text-sm text-muted-foreground">Confira fisicamente os 7 lacres recebidos, em qualquer ordem.</div>
+          <h1 className="text-2xl font-bold tracking-tight">Conferência inicial da produção</h1>
+          <div className="text-xs text-muted-foreground mt-0.5">Confira fisicamente os 7 lacres recebidos, em qualquer ordem.</div>
         </div>
-        <StatusBadge status={order.status} />
+        <div className="self-start sm:self-auto">
+          <StatusBadge status={order.status} />
+        </div>
       </div>
 
       {order.status === "bloqueado_divergencia" && (

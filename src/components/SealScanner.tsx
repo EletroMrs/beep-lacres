@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ScanLine, Check, X } from "lucide-react";
+import { ScanLine, Check, X, Camera } from "lucide-react";
 import { normalizeSeal } from "@/services/api";
+import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 
 interface Props {
   onScan: (code: string, manual: boolean, justification?: string) => Promise<void> | void;
@@ -35,6 +36,7 @@ export function SealScanner({ onScan, placeholder = "Bipe ou digite o número do
   const [flash, setFlash] = useState<null | "ok" | "err">(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [manualMode, setManualMode] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const lastKeyRef = useRef<number>(0);
 
@@ -51,7 +53,6 @@ export function SealScanner({ onScan, placeholder = "Bipe ou digite o número do
   async function submit(rawFromEnter: boolean) {
     const code = normalizeSeal(value);
     if (!code) return;
-    // scanner-como-teclado envia rápido; se última tecla há <30ms tratamos como scanner
     const fromScanner = rawFromEnter && Date.now() - lastKeyRef.current < 50 && !manualMode;
     const manual = !fromScanner;
     if (manual && requireJustificationOnManual && !justification.trim()) {
@@ -76,6 +77,22 @@ export function SealScanner({ onScan, placeholder = "Bipe ou digite o número do
     }
   }
 
+  async function handleCameraScan(code: string) {
+    try {
+      await onScan(code, false); // Leitura ótica por câmera
+      setFlash("ok");
+      beep(true);
+      setValue("");
+      setJustification("");
+      setErrorMsg(null);
+      setManualMode(false);
+    } catch (e) {
+      setFlash("err");
+      beep(false);
+      setErrorMsg(e instanceof Error ? e.message : "Erro");
+    }
+  }
+
   return (
     <div
       className={`rounded-lg border-2 p-4 transition ${
@@ -87,7 +104,20 @@ export function SealScanner({ onScan, placeholder = "Bipe ou digite o número do
       }`}
     >
       <div className="flex items-center gap-3">
-        <ScanLine className="text-brand" size={28} />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setShowCamera(!showCamera)}
+          title="Usar Câmera"
+          className={`rounded-md p-2.5 transition border ${
+            showCamera 
+              ? "bg-brand text-brand-foreground border-brand" 
+              : "bg-background hover:bg-panel border-panel-border text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Camera size={20} />
+        </button>
+        
         <input
           ref={ref}
           value={value}
@@ -115,6 +145,17 @@ export function SealScanner({ onScan, placeholder = "Bipe ou digite o número do
           Confirmar
         </button>
       </div>
+
+      {showCamera && (
+        <CameraBarcodeScanner
+          onScan={(code) => {
+            setShowCamera(false);
+            void handleCameraScan(code);
+          }}
+          onClose={() => setShowCamera(false)}
+        />
+      )}
+
       {(manualMode || value.length > 0) && requireJustificationOnManual && (
         <input
           value={justification}

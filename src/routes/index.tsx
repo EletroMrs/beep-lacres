@@ -66,31 +66,39 @@ function Dashboard() {
 
   return (
     <AppShell>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Painel de Ordens</h1>
-        <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-md border border-panel-border bg-panel-elev px-3 py-2">
-            <Search size={16} className="text-muted-foreground" />
+      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Painel de Ordens</h1>
+          <p className="text-xs text-muted-foreground hidden md:block">Gerencie e monitore o fluxo de lacração de carretas</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center w-full md:w-auto">
+          <div className="flex flex-1 items-center gap-2 rounded-md border border-panel-border bg-panel-elev px-3 py-2.5 sm:py-2">
+            <Search size={16} className="text-muted-foreground shrink-0" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar placa, ordem, produto, lote..."
-              className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+              placeholder="Buscar placa, ordem..."
+              className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
           </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-panel-border bg-panel-elev px-2 py-2 text-sm"
-          >
-            <option value="">Todos os status</option>
-            {Object.entries(STATUS_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-          <Link to="/orders/new" className="flex items-center gap-1 rounded-md bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90">
-            <Plus size={16} /> Nova ordem
-          </Link>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="flex-1 sm:flex-none rounded-md border border-panel-border bg-panel-elev px-3 py-2.5 text-sm focus:border-brand focus:outline-none"
+            >
+              <option value="">Todos status</option>
+              {Object.entries(STATUS_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+            <Link 
+              to="/orders/new" 
+              className="flex items-center justify-center gap-1.5 rounded-md bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:bg-brand/90 transition shadow-sm active:scale-95"
+            >
+              <Plus size={16} /> <span>Nova ordem</span>
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -114,7 +122,7 @@ function Dashboard() {
                     <Link
                       key={o.id}
                       to={nextRoute(o)}
-                      className="block rounded-lg border border-panel-border bg-panel p-4 transition hover:border-brand hover:bg-panel-elev"
+                      className="block rounded-lg border border-panel-border bg-panel p-4 transition hover:border-brand hover:bg-panel-elev active:scale-[0.99] active:bg-panel-elev/60"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>

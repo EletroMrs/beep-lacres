@@ -1,0 +1,8 @@
+name = "controle-lacres-api"
+main = "src/index.ts"
+compatibility_date = "2024-04-03"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tamper-trace-d1"
+database_id = "4438c286-37e4-44fc-be2e-24e485cf9399"
