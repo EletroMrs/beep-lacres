@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from "react";
+import { ScanLine, Check, X } from "lucide-react";
+import { normalizeSeal } from "@/services/api";
+
+interface Props {
+  onScan: (code: string, manual: boolean, justification?: string) => Promise<void> | void;
+  placeholder?: string;
+  disabled?: boolean;
+  requireJustificationOnManual?: boolean;
+  autoFocus?: boolean;
+}
+
+function beep(ok: boolean) {
+  try {
+    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = ok ? 880 : 220;
+    o.connect(g);
+    g.connect(ctx.destination);
+    g.gain.value = 0.05;
+    o.start();
+    setTimeout(() => {
+      o.stop();
+      ctx.close();
+    }, 120);
+  } catch {
+    // ignore
+  }
+}
+
+export function SealScanner({ onScan, placeholder = "Bipe ou digite o número do lacre", disabled, requireJustificationOnManual = true, autoFocus = true }: Props) {
+  const [value, setValue] = useState("");
+  const [justification, setJustification] = useState("");
+  const [flash, setFlash] = useState<null | "ok" | "err">(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [manualMode, setManualMode] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const lastKeyRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (autoFocus && !disabled) ref.current?.focus();
+  }, [autoFocus, disabled]);
+
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 800);
+    return () => clearTimeout(t);
+  }, [flash]);
+
+  async function submit(rawFromEnter: boolean) {
+    const code = normalizeSeal(value);
+    if (!code) return;
+    // scanner-como-teclado envia rápido; se última tecla há <30ms tratamos como scanner
+    const fromScanner = rawFromEnter && Date.now() - lastKeyRef.current < 50 && !manualMode;
+    const manual = !fromScanner;
+    if (manual && requireJustificationOnManual && !justification.trim()) {
+      setErrorMsg("Digitação manual exige justificativa.");
+      setFlash("err");
+      beep(false);
+      return;
+    }
+    try {
+      await onScan(code, manual, manual ? justification : undefined);
+      setFlash("ok");
+      beep(true);
+      setValue("");
+      setJustification("");
+      setErrorMsg(null);
+      setManualMode(false);
+      ref.current?.focus();
+    } catch (e) {
+      setFlash("err");
+      beep(false);
+      setErrorMsg(e instanceof Error ? e.message : "Erro");
+    }
+  }
+
+  return (
+    <div
+      className={`rounded-lg border-2 p-4 transition ${
+        flash === "ok"
+          ? "border-success bg-success/10"
+          : flash === "err"
+            ? "border-danger bg-danger/10"
+            : "border-panel-border bg-panel-elev"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <ScanLine className="text-brand" size={28} />
+        <input
+          ref={ref}
+          value={value}
+          disabled={disabled}
+          onKeyDown={(e) => {
+            lastKeyRef.current = Date.now();
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void submit(true);
+            }
+          }}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={placeholder}
+          className="flex-1 rounded-md border border-panel-border bg-background px-3 py-3 font-mono text-lg tracking-widest text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none"
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            setManualMode(true);
+            void submit(false);
+          }}
+          className="rounded-md bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50"
+        >
+          Confirmar
+        </button>
+      </div>
+      {(manualMode || value.length > 0) && requireJustificationOnManual && (
+        <input
+          value={justification}
+          onChange={(e) => setJustification(e.target.value)}
+          placeholder="Justificativa (obrigatória se digitação manual)"
+          className="mt-3 w-full rounded-md border border-panel-border bg-background px-3 py-2 text-sm text-foreground"
+        />
+      )}
+      {flash === "ok" && (
+        <div className="mt-2 flex items-center gap-1 text-sm text-success">
+          <Check size={16} /> Lacre conferido
+        </div>
+      )}
+      {flash === "err" && errorMsg && (
+        <div className="mt-2 flex items-center gap-1 text-sm text-danger">
+          <X size={16} /> {errorMsg}
+        </div>
+      )}
+    </div>
+  );
+}

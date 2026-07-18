@@ -9,38 +9,212 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as HistoryRouteImport } from './routes/history'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as OrdersNewRouteImport } from './routes/orders.new'
+import { Route as OrdersIdVerifyRouteImport } from './routes/orders.$id.verify'
+import { Route as OrdersIdTopRouteImport } from './routes/orders.$id.top'
+import { Route as OrdersIdSealsRouteImport } from './routes/orders.$id.seals'
+import { Route as OrdersIdReportRouteImport } from './routes/orders.$id.report'
+import { Route as OrdersIdReleaseRouteImport } from './routes/orders.$id.release'
+import { Route as OrdersIdLoadingRouteImport } from './routes/orders.$id.loading'
+import { Route as OrdersIdDriverRouteImport } from './routes/orders.$id.driver'
+import { Route as OrdersIdChecklistRouteImport } from './routes/orders.$id.checklist'
+import { Route as OrdersIdBottomRouteImport } from './routes/orders.$id.bottom'
 
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrdersNewRoute = OrdersNewRouteImport.update({
+  id: '/orders/new',
+  path: '/orders/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdVerifyRoute = OrdersIdVerifyRouteImport.update({
+  id: '/orders/$id/verify',
+  path: '/orders/$id/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdTopRoute = OrdersIdTopRouteImport.update({
+  id: '/orders/$id/top',
+  path: '/orders/$id/top',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdSealsRoute = OrdersIdSealsRouteImport.update({
+  id: '/orders/$id/seals',
+  path: '/orders/$id/seals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdReportRoute = OrdersIdReportRouteImport.update({
+  id: '/orders/$id/report',
+  path: '/orders/$id/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdReleaseRoute = OrdersIdReleaseRouteImport.update({
+  id: '/orders/$id/release',
+  path: '/orders/$id/release',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdLoadingRoute = OrdersIdLoadingRouteImport.update({
+  id: '/orders/$id/loading',
+  path: '/orders/$id/loading',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdDriverRoute = OrdersIdDriverRouteImport.update({
+  id: '/orders/$id/driver',
+  path: '/orders/$id/driver',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdChecklistRoute = OrdersIdChecklistRouteImport.update({
+  id: '/orders/$id/checklist',
+  path: '/orders/$id/checklist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdBottomRoute = OrdersIdBottomRouteImport.update({
+  id: '/orders/$id/bottom',
+  path: '/orders/$id/bottom',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/history': typeof HistoryRoute
+  '/orders/new': typeof OrdersNewRoute
+  '/orders/$id/bottom': typeof OrdersIdBottomRoute
+  '/orders/$id/checklist': typeof OrdersIdChecklistRoute
+  '/orders/$id/driver': typeof OrdersIdDriverRoute
+  '/orders/$id/loading': typeof OrdersIdLoadingRoute
+  '/orders/$id/release': typeof OrdersIdReleaseRoute
+  '/orders/$id/report': typeof OrdersIdReportRoute
+  '/orders/$id/seals': typeof OrdersIdSealsRoute
+  '/orders/$id/top': typeof OrdersIdTopRoute
+  '/orders/$id/verify': typeof OrdersIdVerifyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/history': typeof HistoryRoute
+  '/orders/new': typeof OrdersNewRoute
+  '/orders/$id/bottom': typeof OrdersIdBottomRoute
+  '/orders/$id/checklist': typeof OrdersIdChecklistRoute
+  '/orders/$id/driver': typeof OrdersIdDriverRoute
+  '/orders/$id/loading': typeof OrdersIdLoadingRoute
+  '/orders/$id/release': typeof OrdersIdReleaseRoute
+  '/orders/$id/report': typeof OrdersIdReportRoute
+  '/orders/$id/seals': typeof OrdersIdSealsRoute
+  '/orders/$id/top': typeof OrdersIdTopRoute
+  '/orders/$id/verify': typeof OrdersIdVerifyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/history': typeof HistoryRoute
+  '/orders/new': typeof OrdersNewRoute
+  '/orders/$id/bottom': typeof OrdersIdBottomRoute
+  '/orders/$id/checklist': typeof OrdersIdChecklistRoute
+  '/orders/$id/driver': typeof OrdersIdDriverRoute
+  '/orders/$id/loading': typeof OrdersIdLoadingRoute
+  '/orders/$id/release': typeof OrdersIdReleaseRoute
+  '/orders/$id/report': typeof OrdersIdReportRoute
+  '/orders/$id/seals': typeof OrdersIdSealsRoute
+  '/orders/$id/top': typeof OrdersIdTopRoute
+  '/orders/$id/verify': typeof OrdersIdVerifyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/history'
+    | '/orders/new'
+    | '/orders/$id/bottom'
+    | '/orders/$id/checklist'
+    | '/orders/$id/driver'
+    | '/orders/$id/loading'
+    | '/orders/$id/release'
+    | '/orders/$id/report'
+    | '/orders/$id/seals'
+    | '/orders/$id/top'
+    | '/orders/$id/verify'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/admin'
+    | '/history'
+    | '/orders/new'
+    | '/orders/$id/bottom'
+    | '/orders/$id/checklist'
+    | '/orders/$id/driver'
+    | '/orders/$id/loading'
+    | '/orders/$id/release'
+    | '/orders/$id/report'
+    | '/orders/$id/seals'
+    | '/orders/$id/top'
+    | '/orders/$id/verify'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/history'
+    | '/orders/new'
+    | '/orders/$id/bottom'
+    | '/orders/$id/checklist'
+    | '/orders/$id/driver'
+    | '/orders/$id/loading'
+    | '/orders/$id/release'
+    | '/orders/$id/report'
+    | '/orders/$id/seals'
+    | '/orders/$id/top'
+    | '/orders/$id/verify'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
+  HistoryRoute: typeof HistoryRoute
+  OrdersNewRoute: typeof OrdersNewRoute
+  OrdersIdBottomRoute: typeof OrdersIdBottomRoute
+  OrdersIdChecklistRoute: typeof OrdersIdChecklistRoute
+  OrdersIdDriverRoute: typeof OrdersIdDriverRoute
+  OrdersIdLoadingRoute: typeof OrdersIdLoadingRoute
+  OrdersIdReleaseRoute: typeof OrdersIdReleaseRoute
+  OrdersIdReportRoute: typeof OrdersIdReportRoute
+  OrdersIdSealsRoute: typeof OrdersIdSealsRoute
+  OrdersIdTopRoute: typeof OrdersIdTopRoute
+  OrdersIdVerifyRoute: typeof OrdersIdVerifyRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,22 +222,94 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orders/new': {
+      id: '/orders/new'
+      path: '/orders/new'
+      fullPath: '/orders/new'
+      preLoaderRoute: typeof OrdersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/verify': {
+      id: '/orders/$id/verify'
+      path: '/orders/$id/verify'
+      fullPath: '/orders/$id/verify'
+      preLoaderRoute: typeof OrdersIdVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/top': {
+      id: '/orders/$id/top'
+      path: '/orders/$id/top'
+      fullPath: '/orders/$id/top'
+      preLoaderRoute: typeof OrdersIdTopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/seals': {
+      id: '/orders/$id/seals'
+      path: '/orders/$id/seals'
+      fullPath: '/orders/$id/seals'
+      preLoaderRoute: typeof OrdersIdSealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/report': {
+      id: '/orders/$id/report'
+      path: '/orders/$id/report'
+      fullPath: '/orders/$id/report'
+      preLoaderRoute: typeof OrdersIdReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/release': {
+      id: '/orders/$id/release'
+      path: '/orders/$id/release'
+      fullPath: '/orders/$id/release'
+      preLoaderRoute: typeof OrdersIdReleaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/loading': {
+      id: '/orders/$id/loading'
+      path: '/orders/$id/loading'
+      fullPath: '/orders/$id/loading'
+      preLoaderRoute: typeof OrdersIdLoadingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/driver': {
+      id: '/orders/$id/driver'
+      path: '/orders/$id/driver'
+      fullPath: '/orders/$id/driver'
+      preLoaderRoute: typeof OrdersIdDriverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/checklist': {
+      id: '/orders/$id/checklist'
+      path: '/orders/$id/checklist'
+      fullPath: '/orders/$id/checklist'
+      preLoaderRoute: typeof OrdersIdChecklistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id/bottom': {
+      id: '/orders/$id/bottom'
+      path: '/orders/$id/bottom'
+      fullPath: '/orders/$id/bottom'
+      preLoaderRoute: typeof OrdersIdBottomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
+  HistoryRoute: HistoryRoute,
+  OrdersNewRoute: OrdersNewRoute,
+  OrdersIdBottomRoute: OrdersIdBottomRoute,
+  OrdersIdChecklistRoute: OrdersIdChecklistRoute,
+  OrdersIdDriverRoute: OrdersIdDriverRoute,
+  OrdersIdLoadingRoute: OrdersIdLoadingRoute,
+  OrdersIdReleaseRoute: OrdersIdReleaseRoute,
+  OrdersIdReportRoute: OrdersIdReportRoute,
+  OrdersIdSealsRoute: OrdersIdSealsRoute,
+  OrdersIdTopRoute: OrdersIdTopRoute,
+  OrdersIdVerifyRoute: OrdersIdVerifyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
