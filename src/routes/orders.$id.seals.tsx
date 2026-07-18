@@ -24,12 +24,15 @@ function SealsPage() {
   const refresh = () => getOrder(id).then((o) => o && setOrder(o));
   useEffect(() => { void refresh(); }, [id]);
 
+  useEffect(() => {
+    if (!order) return;
+    const missing = ALL_POSITIONS.filter((p) => !order.expectedSeals.some((s) => s.position === p));
+    if (missing.length && !missing.includes(position)) setPosition(missing[0]);
+  }, [order?.expectedSeals.length]);
+
   if (!order) return <AppShell><div>Carregando...</div></AppShell>;
 
   const missing = ALL_POSITIONS.filter((p) => !order.expectedSeals.some((s) => s.position === p));
-  useEffect(() => {
-    if (missing.length && !missing.includes(position)) setPosition(missing[0]);
-  }, [order.expectedSeals.length]);
 
   async function onScan(code: string, manual: boolean, justification?: string) {
     await addExpectedSeal(id, position, code, { manual, justification, actor });
