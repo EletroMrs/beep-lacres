@@ -1,12 +1,19 @@
 import { Hono } from 'hono';
-import { Bindings } from '../index';
+import { Bindings, Variables } from '../index';
 
-const checklist = new Hono<{ Bindings: Bindings }>();
+const checklist = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 checklist.get('/items', async (c) => {
   try {
-    const { results } = await c.env.DB.prepare('SELECT * FROM checklist_items WHERE active = 1 ORDER BY sequence ASC').all();
-    return c.json({ success: true, data: results });
+    const supabase = c.get('supabase');
+    const { data, error } = await supabase
+      .from('checklist_items')
+      .select('*')
+      .eq('active', 1)
+      .order('sequence', { ascending: true });
+
+    if (error) throw error;
+    return c.json({ success: true, data });
   } catch (error: any) {
     return c.json({ success: false, error: error.message }, 500);
   }
@@ -15,8 +22,14 @@ checklist.get('/items', async (c) => {
 checklist.get('/', async (c) => {
   const orderId = c.req.param('id');
   try {
-    const { results } = await c.env.DB.prepare('SELECT * FROM checklist_responses WHERE loading_order_id = ?').bind(orderId).all();
-    return c.json({ success: true, data: results });
+    const supabase = c.get('supabase');
+    const { data, error } = await supabase
+      .from('checklist_responses')
+      .select('*')
+      .eq('loading_order_id', orderId);
+
+    if (error) throw error;
+    return c.json({ success: true, data });
   } catch (error: any) {
     return c.json({ success: false, error: error.message }, 500);
   }
@@ -29,20 +42,21 @@ checklist.put('/:itemId', async (c) => {
     const body = await c.req.json();
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
+    const supabase = c.get('supabase');
     
-    await c.env.DB.prepare(`
-      INSERT INTO checklist_responses (id, loading_order_id, checklist_item_id, response, observation, answered_by, answered_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      id, 
-      orderId || null, 
-      itemId || null, 
-      body.response || null, 
-      body.observation || null, 
-      body.answered_by || null, 
-      now
-    ).run();
-    
+    const { error } = await supabase
+      .from('checklist_responses')
+      .insert({
+        id,
+        loading_order_id: orderId || null,
+        checklist_item_id: itemId || null,
+        response: body.response || null,
+        observation: body.observation || null,
+        answered_by: body.answered_by || null,
+        answered_at: now
+      });
+
+    if (error) throw error;
     return c.json({ success: true });
   } catch (error: any) {
     return c.json({ success: false, error: error.message }, 500);
@@ -53,18 +67,18 @@ checklist.post('/approve-exception', async (c) => {
   const orderId = c.req.param('id');
   try {
     const body = await c.req.json();
+    const supabase = c.get('supabase');
     
-    await c.env.DB.prepare(`
-      UPDATE checklist_responses 
-      SET approved_by = ?, approval_reason = ? 
-      WHERE id = ? AND loading_order_id = ?
-    `).bind(
-      body.approved_by || null, 
-      body.approval_reason || null, 
-      body.response_id || null, 
-      orderId || null
-    ).run();
-    
+    const { error } = await supabase
+      .from('checklist_responses')
+      .update({
+        approved_by: body.approved_by || null,
+        approval_reason: body.approval_reason || null
+      })
+      .eq('id', body.response_id || null)
+      .eq('loading_order_id', orderId || null);
+
+    if (error) throw error;
     return c.json({ success: true });
   } catch (error: any) {
     return c.json({ success: false, error: error.message }, 500);

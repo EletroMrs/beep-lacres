@@ -1,18 +1,40 @@
 import { Hono } from 'hono';
-import { Bindings } from '../index';
+import { Bindings, Variables } from '../index';
 
-const loadingOrders = new Hono<{ Bindings: Bindings }>();
+const loadingOrders = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
-async function getFullOrder(db: any, id: string): Promise<any> {
-  const orderRow = await db.prepare('SELECT * FROM loading_orders WHERE id = ?').bind(id).first();
-  if (!orderRow) return null;
+async function getFullOrder(supabase: any, id: string): Promise<any> {
+  const { data: orderRow, error: orderError } = await supabase
+    .from('loading_orders')
+    .select('*')
+    .eq('id', id)
+    .single();
+    
+  if (orderError || !orderRow) return null;
 
-  const sealsRows = await db.prepare('SELECT * FROM seals WHERE loading_order_id = ?').bind(id).all();
-  const checklistRows = await db.prepare('SELECT * FROM checklist_responses WHERE loading_order_id = ?').bind(id).all();
-  const releaseRow = await db.prepare('SELECT * FROM leadership_releases WHERE loading_order_id = ?').bind(id).first();
-  const departureRow = await db.prepare('SELECT * FROM departures WHERE loading_order_id = ?').bind(id).first();
+  const { data: sealsRows, error: sealsError } = await supabase
+    .from('seals')
+    .select('*')
+    .eq('loading_order_id', id);
+    
+  const { data: checklistRows, error: checklistError } = await supabase
+    .from('checklist_responses')
+    .select('*')
+    .eq('loading_order_id', id);
+    
+  const { data: releaseRow, error: releaseError } = await supabase
+    .from('leadership_releases')
+    .select('*')
+    .eq('loading_order_id', id)
+    .maybeSingle();
+    
+  const { data: departureRow, error: departureError } = await supabase
+    .from('departures')
+    .select('*')
+    .eq('loading_order_id', id)
+    .maybeSingle();
 
-  const seals = sealsRows.results || [];
+  const seals = sealsRows || [];
   const expectedSeals = seals.map((s: any) => ({
     position: s.position,
     code: s.seal_number,
@@ -22,7 +44,7 @@ async function getFullOrder(db: any, id: string): Promise<any> {
   }));
 
   const verifiedSeals = seals
-    .filter((s: any) => s.initial_checked === 1)
+    .filter((s: any) => s.initial_checked === 1 || s.initial_checked === true)
     .map((s: any) => ({
       code: s.seal_number,
       verifiedAt: s.initial_checked_at,
@@ -30,7 +52,7 @@ async function getFullOrder(db: any, id: string): Promise<any> {
     }));
 
   const appliedSeals = seals
-    .filter((s: any) => s.applied === 1)
+    .filter((s: any) => s.applied === 1 || s.applied === true)
     .map((s: any) => ({
       position: s.position,
       code: s.seal_number,
@@ -38,7 +60,7 @@ async function getFullOrder(db: any, id: string): Promise<any> {
       appliedBy: s.applied_by,
     }));
 
-  const checklistResponses = (checklistRows.results || []).map((r: any) => ({
+  const checklistResponses = (checklistRows || []).map((r: any) => ({
     itemId: r.checklist_item_id,
     answer: r.response,
     observation: r.observation || undefined,
@@ -91,15 +113,15 @@ async function getFullOrder(db: any, id: string): Promise<any> {
     release: releaseRow ? {
       leaderName: releaseRow.leader_id,
       pin: '1234',
-      carretaCorreta: releaseRow.trailer_confirmed === 1,
-      tanqueCorreto: releaseRow.tank_confirmed === 1,
-      produtoCorreto: releaseRow.product_confirmed === 1,
-      loteCorreto: releaseRow.lot_confirmed === 1,
-      linhaConectada: releaseRow.line_confirmed === 1,
-      manobrasOK: releaseRow.maneuvers_confirmed === 1,
-      valvulasOK: releaseRow.valves_confirmed === 1,
-      condicaoSegura: releaseRow.safe_condition_confirmed === 1,
-      lotoRemovido: releaseRow.loto_removed === 1,
+      carretaCorreta: releaseRow.trailer_confirmed === 1 || releaseRow.trailer_confirmed === true,
+      tanqueCorreto: releaseRow.tank_confirmed === 1 || releaseRow.tank_confirmed === true,
+      produtoCorreto: releaseRow.product_confirmed === 1 || releaseRow.product_confirmed === true,
+      loteCorreto: releaseRow.lot_confirmed === 1 || releaseRow.lot_confirmed === true,
+      linhaConectada: releaseRow.line_confirmed === 1 || releaseRow.line_confirmed === true,
+      manobrasOK: releaseRow.maneuvers_confirmed === 1 || releaseRow.maneuvers_confirmed === true,
+      valvulasOK: releaseRow.valves_confirmed === 1 || releaseRow.valves_confirmed === true,
+      condicaoSegura: releaseRow.safe_condition_confirmed === 1 || releaseRow.safe_condition_confirmed === true,
+      lotoRemovido: releaseRow.loto_removed === 1 || releaseRow.loto_removed === true,
       releasedAt: releaseRow.released_at,
       observation: releaseRow.observation || '',
     } : undefined,
@@ -109,12 +131,16 @@ async function getFullOrder(db: any, id: string): Promise<any> {
 // GET /api/v1/loading-orders
 loadingOrders.get('/', async (c) => {
   try {
-    const { results } = await c.env.DB.prepare(
-      'SELECT id FROM loading_orders ORDER BY created_at DESC'
-    ).all();
+    const supabase = c.get('supabase');
+    const { data: results, error } = await supabase
+      .from('loading_orders')
+      .select('id')
+      .order('created_at', { ascending: false });
+      
+    if (error) throw error;
     
     const orders = await Promise.all(
-      (results || []).map((row: any) => getFullOrder(c.env.DB, row.id))
+      (results || []).map((row: any) => getFullOrder(supabase, row.id))
     );
     
     return c.json({ success: true, data: orders.filter(Boolean) });
@@ -129,30 +155,27 @@ loadingOrders.post('/', async (c) => {
     const body = await c.req.json();
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
+    const supabase = c.get('supabase');
     
-    const stmt = c.env.DB.prepare(`
-      INSERT INTO loading_orders (
-        id, order_number, status, trailer_plate, destination, 
-        carrier, tank_code, product_code, product_description, 
-        lot_number, planned_volume_liters, created_by, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      id,
-      body.order_number || null,
-      'aguardando_cadastro_lacres',
-      body.trailer_plate || body.placa || null,
-      body.destination || body.destino || null,
-      body.carrier || body.transportadora || null,
-      body.tank_code || body.tanque || null,
-      body.product_code || body.produtoCodigo || null,
-      body.product_description || body.produtoDescricao || null,
-      body.lot_number || body.lote || null,
-      body.planned_volume_liters || body.volumeProgramado || null,
-      body.created_by || null,
-      createdAt
-    );
+    const { error } = await supabase
+      .from('loading_orders')
+      .insert({
+        id,
+        order_number: body.order_number || null,
+        status: 'aguardando_cadastro_lacres',
+        trailer_plate: body.trailer_plate || body.placa || null,
+        destination: body.destination || body.destino || null,
+        carrier: body.carrier || body.transportadora || null,
+        tank_code: body.tank_code || body.tanque || null,
+        product_code: body.product_code || body.produtoCodigo || null,
+        product_description: body.product_description || body.produtoDescricao || null,
+        lot_number: body.lot_number || body.lote || null,
+        planned_volume_liters: body.planned_volume_liters || body.volumeProgramado || null,
+        created_by: body.created_by || null,
+        created_at: createdAt
+      });
 
-    await stmt.run();
+    if (error) throw error;
     return c.json({ success: true, id }, 201);
   } catch (error: any) {
     return c.json({ success: false, error: error.message }, 500);
@@ -163,7 +186,8 @@ loadingOrders.post('/', async (c) => {
 loadingOrders.get('/:id', async (c) => {
   const id = c.req.param('id');
   try {
-    const order = await getFullOrder(c.env.DB, id);
+    const supabase = c.get('supabase');
+    const order = await getFullOrder(supabase, id);
     if (!order) return c.json({ success: false, error: 'Order not found' }, 404);
     return c.json({ success: true, data: order });
   } catch (error: any) {
@@ -176,9 +200,16 @@ loadingOrders.patch('/:id', async (c) => {
   const id = c.req.param('id');
   try {
     const body = await c.req.json();
+    const supabase = c.get('supabase');
+    
     if (body.status) {
-      await c.env.DB.prepare('UPDATE loading_orders SET status = ? WHERE id = ?').bind(body.status, id).run();
+      const { error } = await supabase
+        .from('loading_orders')
+        .update({ status: body.status })
+        .eq('id', id);
+      if (error) throw error;
     }
+    
     return c.json({ success: true });
   } catch (error: any) {
     return c.json({ success: false, error: error.message }, 500);
