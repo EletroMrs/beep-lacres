@@ -12,7 +12,20 @@ import { ALL_POSITIONS, BOTTOM_POSITIONS, TOP_POSITIONS } from "@/types/domain";
 
 export const normalizeSeal = (v: string) => v.trim().toUpperCase().replace(/\s+/g, "");
 
-const API_BASE = "http://localhost:8787/api/v1";
+const getApiBase = () => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  if (isLocal) {
+    return "http://localhost:8787/api/v1";
+  }
+  // Se estiver em produção e o usuário não definiu VITE_API_URL na build do Pages/Vercel,
+  // tentamos assumir caminhos relativos de proxy reverso.
+  return "/api/v1";
+};
+
+const API_BASE = getApiBase();
 
 async function request(path: string, options?: RequestInit) {
   const url = `${API_BASE}${path}`;
