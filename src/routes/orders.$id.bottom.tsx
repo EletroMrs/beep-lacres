@@ -22,10 +22,14 @@ function BottomPage() {
 
   const refresh = () => getOrder(id).then((o) => o && setOrder(o));
   useEffect(() => { void refresh(); }, [id]);
+  useEffect(() => {
+    if (!order) return;
+    const missing = BOTTOM_POSITIONS.filter((p) => !order.appliedSeals.some((a) => a.position === p));
+    if (missing.length && !missing.includes(pos)) setPos(missing[0]);
+  }, [order?.appliedSeals.length]);
   if (!order) return <AppShell><div>Carregando...</div></AppShell>;
 
   const missing = BOTTOM_POSITIONS.filter((p) => !order.appliedSeals.some((a) => a.position === p));
-  useEffect(() => { if (missing.length && !missing.includes(pos)) setPos(missing[0]); }, [order.appliedSeals.length]);
 
   async function onScan(code: string) {
     try {
