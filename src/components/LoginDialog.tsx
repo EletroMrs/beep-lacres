@@ -11,6 +11,8 @@ import {
   ChevronRight,
   Check,
   ShieldCheck,
+  Delete,
+  ArrowLeft,
 } from "lucide-react";
 import { useProfile } from "@/context/ProfileContext";
 import { ACTIVE_PROFILE_ENTRIES, PROFILE_LABELS, sortUsersByLevel } from "@/config/status";
@@ -24,7 +26,13 @@ const SHORT_PROFILE_LABELS: Record<Profile, string> = {
   consulta: "Consulta",
 };
 
-const PAGE_SIZE = 12; // 3 colunas x 4 linhas — zero barra de rolagem vertical
+const DESKTOP_PAGE_SIZE = 12; // 3 colunas x 4 linhas no desktop
+const MOBILE_PAGE_SIZE = 6; // 2 colunas x 3 linhas no mobile (sem rolagem)
+
+function detectMobileLogin(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(max-width: 860px)").matches;
+}
 
 export function LoginDialog() {
   const { loginOpen, closeLogin, login, user, users, error: usersError } = useProfile();
@@ -37,7 +45,16 @@ export function LoginDialog() {
     [page, setPage] = useState(0),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [visible, setVisible] = useState(false);
+    [visible, setVisible] = useState(false),
+    [isMobile, setIsMobile] = useState(detectMobileLogin),
+    [mobileStep, setMobileStep] = useState<"users" | "pin">("users");
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(detectMobileLogin());
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     if (loginOpen) {
@@ -48,6 +65,7 @@ export function LoginDialog() {
       setFilter("todos");
       setSearchQuery("");
       setPage(0);
+      setMobileStep("users");
       dialog.current?.showModal();
     } else {
       dialog.current?.close();
@@ -73,9 +91,10 @@ export function LoginDialog() {
     });
   }, [orderedUsers, filter, searchQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
+  const pageSize = isMobile ? MOBILE_PAGE_SIZE : DESKTOP_PAGE_SIZE;
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
   const safePage = Math.min(page, totalPages - 1);
-  const pagedUsers = filteredUsers.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const pagedUsers = filteredUsers.slice(safePage * pageSize, (safePage + 1) * pageSize);
 
   const countsByProfile = useMemo(() => {
     const counts: Record<string, number> = { todos: orderedUsers.length };
@@ -98,6 +117,24 @@ export function LoginDialog() {
       .join("")
       .toUpperCase();
 
+  const appendDigit = (digit: string) => {
+    if (busy) return;
+    setPassword((prev) => (prev.length < 6 ? prev + digit : prev));
+    setError("");
+  };
+
+  const removeLastDigit = () => {
+    if (busy) return;
+    setPassword((prev) => prev.slice(0, -1));
+    setError("");
+  };
+
+  const clearDigits = () => {
+    if (busy) return;
+    setPassword("");
+    setError("");
+  };
+
   return (
     <dialog
       ref={dialog}
@@ -111,22 +148,37 @@ export function LoginDialog() {
         if (e.target === dialog.current && !busy) closeLogin();
       }}
     >
-      <div className="login-split-layout">
+      <div className="login-split-layout" data-mobile-step={isMobile ? mobileStep : "split"}>
         {/* COLUNA ESQUERDA: DIRETÓRIO DE USUÁRIOS POR NÍVEL (SEM SCROLL VERTICAL) */}
-        <section className="login-directory-pane">
+        <section
+          className={`login-directory-pane ${isMobile && mobileStep === "pin" ? "is-hidden-mobile" : ""}`}
+        >
           <div className="login-directory-header">
-            <div className="flex items-center gap-3">
-              <span className="section-icon">
-                <LogIn size={20} />
-              </span>
-              <div>
-                <h2 id="user-login-title" className="text-xl font-bold text-foreground">
-                  {user ? "Trocar usuário" : "Entrar como usuário"}
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Ordenado por nível: Administrador/Supervisor, Liderança, Operador e Portaria.
-                </p>
+            <div className="flex items-center justify-between w-full lg:w-auto gap-3">
+              <div className="flex items-center gap-3">
+                <span className="section-icon">
+                  <LogIn size={20} />
+                </span>
+                <div>
+                  <h2 id="user-login-title" className="text-xl font-bold text-foreground">
+                    {user ? "Trocar usuário" : "Entrar como usuário"}
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Ordenado por nível: Administrador/Supervisor, Liderança, Operador e Portaria.
+                  </p>
+                </div>
               </div>
+              {isMobile && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={closeLogin}
+                  aria-label="Fechar login"
+                  className="login-close-btn shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              )}
             </div>
 
             <label className="login-search-box">
@@ -167,13 +219,13 @@ export function LoginDialog() {
                   setPage(0);
                 }}
               >
-                <span>{label}</span>
+                <span>{isMobile ? SHORT_PROFILE_LABELS[key] : label}</span>
                 <b className="profile-filter-count">{countsByProfile[key] || 0}</b>
               </button>
             ))}
           </div>
 
-          {/* GRADE DE USUÁRIOS COMPACTA (3 COLUNAS x ATÉ 4 LINHAS = 12 POR PÁGINA) */}
+          {/* GRADE DE USUÁRIOS COMPACTA */}
           <div className="login-users-stage">
             {usersError ? (
               <div role="alert" className="login-stage-empty text-danger">
@@ -201,7 +253,11 @@ export function LoginDialog() {
                         setUsername(u.username);
                         setPassword("");
                         setError("");
-                        passwordInput.current?.focus();
+                        if (isMobile) {
+                          setMobileStep("pin");
+                        } else {
+                          passwordInput.current?.focus();
+                        }
                       }}
                     >
                       <span className={`quick-avatar profile-${u.profile}`}>
@@ -226,7 +282,7 @@ export function LoginDialog() {
             )}
           </div>
 
-          {/* PAGINAÇÃO LIMPA (CASO HAJA MAIS DE 12 USUÁRIOS CADASTRADOS) */}
+          {/* PAGINAÇÃO LIMPA */}
           <div className="login-directory-footer">
             <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
               <Users size={13} className="text-brand" />
@@ -235,38 +291,68 @@ export function LoginDialog() {
                 : `${filteredUsers.length} usuários disponíveis`}
             </span>
 
-            {totalPages > 1 && (
-              <div className="login-pagination">
+            <div className="flex items-center gap-2">
+              {totalPages > 1 && (
+                <div className="login-pagination">
+                  <button
+                    type="button"
+                    disabled={safePage === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    aria-label="Página anterior"
+                  >
+                    <ChevronLeft size={14} />
+                    <span>Anterior</span>
+                  </button>
+                  <span className="login-page-indicator">
+                    {safePage + 1} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages - 1}
+                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                    aria-label="Próxima página"
+                  >
+                    <span>Próxima</span>
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              )}
+
+              {isMobile && username && (
                 <button
                   type="button"
-                  disabled={safePage === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  aria-label="Página anterior"
+                  onClick={() => setMobileStep("pin")}
+                  className="primary-button !py-1.5 !px-3 text-xs"
                 >
-                  <ChevronLeft size={14} />
-                  <span>Anterior</span>
+                  <span>Digitar senha</span>
                 </button>
-                <span className="login-page-indicator">
-                  {safePage + 1} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages - 1}
-                  onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                  aria-label="Próxima página"
-                >
-                  <span>Próxima</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </section>
 
-        {/* COLUNA DIREITA: CREDENCIAIS E CONFIRMAÇÃO DE SENHA */}
-        <aside className="login-auth-pane">
-          <div className="flex items-center justify-between">
-            <span className="eyebrow">AUTENTICAÇÃO</span>
+        {/* COLUNA DIREITA: CREDENCIAIS, SENHA NUMÉRICA (4–6 DÍGITOS) E TECLADO INTERATIVO NO MOBILE */}
+        <aside
+          className={`login-auth-pane ${isMobile && mobileStep === "users" ? "is-hidden-mobile" : ""}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            {isMobile ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setMobileStep("users");
+                  setPassword("");
+                  setError("");
+                }}
+                className="secondary-button !py-1.5 !px-2.5 text-xs"
+              >
+                <ArrowLeft size={14} />
+                <span>Trocar pessoa</span>
+              </button>
+            ) : (
+              <span className="eyebrow">AUTENTICAÇÃO</span>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -303,7 +389,7 @@ export function LoginDialog() {
                     {username ? `@${username}` : "Selecione um usuário"}
                   </strong>
                   <span className="block truncate text-[11px] text-muted-foreground">
-                    Escolha na lista ao lado ou digite abaixo
+                    Escolha na lista ou digite abaixo
                   </span>
                 </div>
               </>
@@ -314,6 +400,10 @@ export function LoginDialog() {
             className="login-auth-form"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (password.length < 4 || password.length > 6) {
+                setError("Informe a senha numérica de 4 a 6 dígitos.");
+                return;
+              }
               setBusy(true);
               setError("");
               try {
@@ -321,45 +411,51 @@ export function LoginDialog() {
               } catch (err) {
                 setError(err instanceof Error ? err.message : "Não foi possível entrar.");
                 setPassword("");
-                passwordInput.current?.focus();
+                if (!isMobile) passwordInput.current?.focus();
               } finally {
                 setBusy(false);
               }
             }}
           >
-            <label className="field-label">
-              Nome de usuário
-              <input
-                autoFocus
-                required
-                autoComplete="username"
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value.toLowerCase());
-                  setError("");
-                }}
-                className="form-input mt-1.5"
-                placeholder="Ex.: alvaro"
-                disabled={busy}
-              />
-            </label>
+            {(!isMobile || !selected) && (
+              <label className="field-label">
+                Nome de usuário
+                <input
+                  autoFocus={!isMobile}
+                  required
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value.toLowerCase());
+                    setError("");
+                  }}
+                  className="form-input mt-1.5"
+                  placeholder="Ex.: alvaro"
+                  disabled={busy}
+                />
+              </label>
+            )}
 
-            <label className="field-label mt-3.5">
-              Senha
+            <label className={`field-label ${!isMobile || !selected ? "mt-3.5" : "mt-1"}`}>
+              Senha numérica (4 a 6 dígitos)
               <div className="relative mt-1.5">
                 <input
                   ref={passwordInput}
                   required
                   minLength={4}
+                  maxLength={6}
+                  pattern="[0-9]{4,6}"
+                  inputMode={isMobile ? "none" : "numeric"}
+                  readOnly={isMobile}
                   autoComplete="current-password"
                   type={visible ? "text" : "password"}
                   value={password}
                   onChange={(e) => {
-                    setPassword(e.target.value);
+                    setPassword(e.target.value.replace(/\D/g, "").slice(0, 6));
                     setError("");
                   }}
-                  className="form-input pr-11"
-                  placeholder="Digite a senha do usuário"
+                  className={`form-input pr-11 font-mono tracking-widest ${isMobile ? "text-center text-lg font-bold h-11" : ""}`}
+                  placeholder={isMobile ? "Toque nos números abaixo" : "4 a 6 dígitos numéricos"}
                   disabled={busy}
                 />
                 <button
@@ -373,19 +469,69 @@ export function LoginDialog() {
               </div>
             </label>
 
+            {/* TECLADINHO INTERATIVO NUMÉRICO (EXCLUSIVO MOBILE / TABLET) */}
+            {isMobile && (
+              <div
+                className="mobile-pin-keypad"
+                role="group"
+                aria-label="Teclado numérico da senha"
+              >
+                {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+                  <button
+                    key={digit}
+                    type="button"
+                    disabled={busy || password.length >= 6}
+                    onClick={() => appendDigit(digit)}
+                    className="pin-key-btn"
+                  >
+                    {digit}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={busy || !password.length}
+                  onClick={clearDigits}
+                  className="pin-key-btn is-aux"
+                >
+                  Limpar
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || password.length >= 6}
+                  onClick={() => appendDigit("0")}
+                  className="pin-key-btn"
+                >
+                  0
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !password.length}
+                  onClick={removeLastDigit}
+                  aria-label="Apagar último dígito"
+                  className="pin-key-btn is-aux"
+                >
+                  <Delete size={17} />
+                </button>
+              </div>
+            )}
+
             {error && (
-              <p role="alert" className="mt-3 text-xs font-medium text-danger">
+              <p role="alert" className="mt-2.5 text-xs font-medium text-danger">
                 {error}
               </p>
             )}
 
-            <button disabled={busy} className="primary-button mt-5 w-full py-3">
+            <button
+              disabled={busy || !username || password.length < 4}
+              className="primary-button mt-4 w-full py-3"
+            >
               <LockKeyhole size={16} />
               {busy ? "Entrando…" : user ? "Confirmar troca de usuário" : "Entrar"}
             </button>
 
-            <p className="mt-auto pt-4 text-[11px] leading-relaxed text-muted-foreground">
-              O acesso termina após 15 minutos sem atividade. Senhas são administradas em Cadastros.
+            <p className="mt-auto pt-3 text-[11px] leading-relaxed text-muted-foreground hidden lg:block">
+              O acesso termina após 15 minutos sem atividade. Senhas numéricas (4 a 6 dígitos) são
+              administradas em Cadastros.
             </p>
           </form>
         </aside>

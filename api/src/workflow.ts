@@ -181,9 +181,22 @@ async function saveUser(c: any) {
   if (c.get("actor").role !== "admin")
     return c.json({ success: false, error: "Acesso exclusivo do administrador/supervisor." }, 403);
   const body = await c.req.json();
+  const isUpdate = Boolean(c.req.param("id"));
+  const rawPwd = String(body.password ?? "").trim();
+  if (!isUpdate || rawPwd.length > 0) {
+    if (!/^\d{4,6}$/.test(rawPwd)) {
+      return c.json(
+        {
+          success: false,
+          error: "A senha do usuário deve conter apenas números (de 4 a 6 dígitos).",
+        },
+        400,
+      );
+    }
+  }
   const { data, error } = await c.get("supabase").rpc("tt_save_user", {
     p_actor: c.get("actor").id,
-    p_payload: { ...body, id: c.req.param("id") || null },
+    p_payload: { ...body, password: rawPwd, id: c.req.param("id") || null },
   });
   if (error)
     return c.json(
@@ -417,6 +430,9 @@ async function action(c: any, name: string, payload: any = {}) {
       },
       400,
     );
+  if (data?.deleted) {
+    return c.json({ success: true, data });
+  }
   // Return the committed state so all UI consumers update without refetching it.
   let order = null;
   try {
@@ -479,11 +495,13 @@ app.patch("/loading-orders/:id", async (c) => {
   if (b.status === "aguardando_conferencia_inicial") return action(c, "release");
   if (b.status === "aguardando_lacres_inferiores") return action(c, "checklist", b);
   if (b.status === "cancelado") return action(c, "cancel", b);
+  if (b.status === "excluido" || b.action === "delete") return action(c, "delete");
   return c.json(
     { success: false, error: "Mudança de status não permitida. Use a etapa correspondente." },
     403,
   );
 });
+app.delete("/loading-orders/:id", (c) => action(c, "delete"));
 app.post("/loading-orders/:id/unblock", async (c) => action(c, "unblock", await c.req.json()));
 app.post("/loading-orders/:id/seals/register", async (c) =>
   action(c, "register", await c.req.json()),

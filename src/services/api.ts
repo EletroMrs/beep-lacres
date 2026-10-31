@@ -336,13 +336,24 @@ export const saveMasterData = (data: Partial<MasterData>): Promise<MasterData> =
     method: data.id ? "PATCH" : "POST",
     body: JSON.stringify(data),
   });
-export const verifyGateSeal = (id: string, code: string) =>
-  request(`/loading-orders/${id}/gate-check`, {
+export async function deleteOrder(orderId: string): Promise<void> {
+  await request(`/loading-orders/${orderId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function verifyGateSeal(id: string, code: string): Promise<Order> {
+  await request(`/loading-orders/${id}/gate-check`, {
     method: "POST",
     body: JSON.stringify({ seal_number: normalizeSeal(code) }),
   });
-export const finalizeOrder = (id: string) =>
-  request(`/loading-orders/${id}/finalize`, { method: "POST" });
+  return getOrder(id);
+}
+
+export async function finalizeOrder(id: string): Promise<Order> {
+  await request(`/loading-orders/${id}/finalize`, { method: "POST" });
+  return getOrder(id);
+}
 
 export async function saveHygieneDate(id: string, date: string): Promise<Order> {
   await request(`/loading-orders/${id}/hygiene`, {

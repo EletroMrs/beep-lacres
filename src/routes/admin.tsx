@@ -381,9 +381,19 @@ function AdminPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (userForm)
-                void save(() =>
-                  userForm.id ? updateUser(userForm as User) : createUser(userForm),
-                );
+                void save(async () => {
+                  const pwd = userForm.password.trim();
+                  if (!userForm.id || pwd.length > 0) {
+                    if (!/^\d{4,6}$/.test(pwd)) {
+                      throw new Error(
+                        "A senha do usuário deve ser numérica e ter de 4 a 6 dígitos.",
+                      );
+                    }
+                  }
+                  return userForm.id
+                    ? updateUser({ ...userForm, password: pwd } as User)
+                    : createUser({ ...userForm, password: pwd });
+                });
               if (masterForm)
                 void save(async () => {
                   const trimmedName = (masterForm.name || "").trim();
@@ -472,18 +482,29 @@ function AdminPage() {
                   />
                 </label>
                 <label className="field-label">
-                  {userForm.id ? "Nova senha (opcional)" : "Senha"}
+                  {userForm.id
+                    ? "Nova senha numérica (4 a 6 dígitos, opcional)"
+                    : "Senha numérica (4 a 6 dígitos)"}
                   <input
                     type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]{4,6}"
                     required={!userForm.id}
                     minLength={4}
-                    maxLength={72}
+                    maxLength={6}
                     autoComplete="new-password"
                     value={userForm.password}
-                    onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-                    className="form-input mt-2"
+                    onChange={(e) =>
+                      setUserForm({
+                        ...userForm,
+                        password: e.target.value.replace(/\D/g, "").slice(0, 6),
+                      })
+                    }
+                    className="form-input mt-2 font-mono tracking-widest"
                     placeholder={
-                      userForm.id ? "Deixe em branco para manter a senha" : "Senha inicial"
+                      userForm.id
+                        ? "Deixe em branco para manter (4 a 6 números)"
+                        : "Somente números de 4 a 6 dígitos (ex.: 1234)"
                     }
                   />
                 </label>

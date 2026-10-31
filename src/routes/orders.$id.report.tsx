@@ -1,10 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Printer, ArrowLeft } from "lucide-react";
+import { Printer, ArrowLeft, Clock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { SealColorBadge } from "@/components/SealColorBadge";
 import { getOrder, listEvents } from "@/services/api";
-import { formatDate, formatDateTime } from "@/lib/dates";
+import {
+  computeOrderTiming,
+  formatDate,
+  formatDateTime,
+  formatDetailedDuration,
+  formatRG,
+  timestampDate,
+} from "@/lib/dates";
 import {
   STATUS_LABELS,
   PROFILE_LABELS,
@@ -61,7 +68,7 @@ function eventDetails(e: AuditEvent) {
     a.itemId
       ? `${DEFAULT_CHECKLIST.find((i) => i.id === a.itemId)?.label || `Item ${a.itemId}`}: ${{ sim: "Sim", nao: "Não", na: "Não se aplica" }[String(a.resposta)] || a.resposta}`
       : null,
-    a.motorista ? `Motorista: ${a.motorista} · RG ${a.rg}` : null,
+    a.motorista ? `Motorista: ${a.motorista} · RG ${formatRG(a.rg)}` : null,
     a.hygieneCertDate ? `Higienização: ${formatDate(a.hygieneCertDate)}` : null,
     a.motivo ? `Motivo: ${PAUSE_REASONS[a.motivo as PauseReason] || a.motivo}` : null,
     a.observacao,
@@ -109,6 +116,160 @@ function Stamp({ name, at }: { name?: string; at?: string }) {
     <>Pendente</>
   );
 }
+
+interface PhaseDefinition {
+  id: string;
+  step: string;
+  title: string;
+}
+
+const REPORT_PHASES: PhaseDefinition[] = [
+  { id: "cadastro", step: "Etapa 01", title: "Abertura da Ordem e Cadastro de Lacres" },
+  { id: "conferencia", step: "Etapa 02", title: "Conferência Inicial dos Lacres" },
+  { id: "checklist", step: "Etapa 03", title: "Inspeção, Higienização e Checklist" },
+  { id: "inferiores", step: "Etapa 04", title: "Aplicação dos Lacres Inferiores (Saídas)" },
+  { id: "lideranca", step: "Etapa 05", title: "Liberação da Liderança e LOTO" },
+  { id: "carregamento", step: "Etapa 06", title: "Carregamento e Controle de Pausas" },
+  { id: "superiores", step: "Etapa 07", title: "Aplicação dos Lacres Superiores (Bocas)" },
+  { id: "portaria", step: "Etapa 08", title: "Motorista, Portaria e Liberação Final" },
+];
+
+function resolveEventPhaseId(e: AuditEvent, currentPhaseId: string): string {
+  const a = parse(e.after);
+  const b = parse(e.before);
+  switch (e.action) {
+    case "create":
+    case "seal_color":
+    case "register":
+    case "remove":
+    case "release":
+      return "cadastro";
+    case "verify":
+      return "conferencia";
+    case "hygiene":
+    case "hygiene_expired":
+    case "answer":
+    case "checklist":
+      return "checklist";
+    case "apply":
+      return a.etapa === "superior" ? "superiores" : "inferiores";
+    case "leadership":
+      return "lideranca";
+    case "start":
+    case "pause":
+    case "resume":
+    case "finish":
+      return "carregamento";
+    case "driver":
+    case "gate":
+    case "finalize":
+      return "portaria";
+    default: {
+      const refStatus = b.status || a.status;
+      if (refStatus === "aguardando_conferencia") return "cadastro";
+      if (refStatus === "conferencia_inicial") return "conferencia";
+      if (refStatus === "checklist_carreta") return "checklist";
+      if (refStatus === "aplicacao_lacres_inferiores") return "inferiores";
+      if (refStatus === "aguardando_liberacao_lideranca") return "lideranca";
+      if (refStatus === "em_carregamento" || refStatus === "carregamento_pausado")
+        return "carregamento";
+      if (refStatus === "aplicacao_lacres_superiores") return "superiores";
+      if (refStatus === "conferencia_portaria" || refStatus === "finalizado") return "portaria";
+      return currentPhaseId;
+    }
+  }
+}
+
+function formatShortTime(value?: string | null): string {
+  if (!value) return "—";
+  const date = timestampDate(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).format(date);
+}
+
+interface GroupedPhase {
+  id: string;
+  step: string;
+  title: string;
+  startedAt: string;
+  finishedAt: string;
+  durationLabel: string;
+  actors: string[];
+  hasAlert: boolean;
+  items: Array<{ event: AuditEvent; seq: number }>;
+}
+
+function groupEventsByPhase(events: AuditEvent[]): GroupedPhase[] {
+  const buckets = new Map<string, Array<{ event: AuditEvent; seq: number }>>();
+  for (const p of REPORT_PHASES) {
+    buckets.set(p.id, []);
+  }
+
+  let activePhaseId = "cadastro";
+  events.forEach((event, idx) => {
+    const phaseId = resolveEventPhaseId(event, activePhaseId);
+    activePhaseId = phaseId;
+    const list = buckets.get(phaseId) || [];
+    list.push({ event, seq: idx + 1 });
+    buckets.set(phaseId, list);
+  });
+
+  const result: GroupedPhase[] = [];
+  let prevLastMs: number | null = null;
+
+  for (const phase of REPORT_PHASES) {
+    const items = buckets.get(phase.id) || [];
+    if (items.length === 0) continue;
+
+    const startedAt = items[0].event.at;
+    const finishedAt = items[items.length - 1].event.at;
+    const firstMs = timestampDate(startedAt).getTime();
+    const lastMs = timestampDate(finishedAt).getTime();
+    const internalSpanMs =
+      !Number.isNaN(firstMs) && !Number.isNaN(lastMs) ? Math.max(0, lastMs - firstMs) : 0;
+    const stageCycleMs =
+      prevLastMs !== null && !Number.isNaN(lastMs)
+        ? Math.max(internalSpanMs, lastMs - prevLastMs)
+        : internalSpanMs;
+
+    if (!Number.isNaN(lastMs)) {
+      prevLastMs = lastMs;
+    }
+
+    const actors = Array.from(
+      new Set(
+        items.map(
+          ({ event }) => `${event.user} (${PROFILE_LABELS[event.profile] || event.profile})`,
+        ),
+      ),
+    );
+
+    const hasAlert = items.some(({ event }) =>
+      ["divergencia", "hygiene_expired", "unblock", "cancel"].includes(event.action),
+    );
+
+    result.push({
+      id: phase.id,
+      step: phase.step,
+      title: phase.title,
+      startedAt,
+      finishedAt,
+      durationLabel: formatDetailedDuration(stageCycleMs),
+      actors,
+      hasAlert,
+      items,
+    });
+  }
+
+  return result;
+}
 function ReportPage() {
   const { id } = Route.useParams();
   const [order, setOrder] = useState<Order | null>(null),
@@ -141,6 +302,8 @@ function ReportPage() {
     );
   const finished = order.status === "finalizado";
   const pauseCount = order.loading.events.filter((e) => e.type === "pausa").length;
+  const timing = computeOrderTiming(order);
+  const groupedPhases = groupEventsByPhase(events);
   return (
     <AppShell>
       <div className="report-toolbar print:hidden">
@@ -169,14 +332,50 @@ function ReportPage() {
             <small>{STATUS_LABELS[order.status]}</small>
           </div>
         </header>
+
+        {/* Destaque do Tempo Total da Operação no Topo */}
+        <div className="mx-6 mt-5 rounded-xl border border-brand/25 bg-brand/5 px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="section-icon !w-10 !h-10 !rounded-xl">
+              <Clock size={20} />
+            </span>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-brand block">
+                Tempo da operação (do início ao fim)
+              </span>
+              <strong className="text-lg font-mono font-bold text-foreground">
+                {timing.effectiveFormatted}
+              </strong>
+              {timing.pausedMs > 0 ? (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  (Tempo bruto: {timing.totalFormatted} · Pausas descontadas:{" "}
+                  {timing.pausedFormatted} em {pauseCount} pausa{pauseCount === 1 ? "" : "s"})
+                </span>
+              ) : (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  (Sem pausas registradas no processo)
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="text-xs text-muted-foreground font-mono">
+            <span>Início: {formatDateTime(order.createdAt)}</span>
+            {(order.finalizedAt || order.gateFinishedAt) && (
+              <span className="ml-3">
+                · Conclusão: {formatDateTime(order.finalizedAt || order.gateFinishedAt)}
+              </span>
+            )}
+          </div>
+        </div>
+
         <div className="report-summary">
           <KV label="Carreta" value={order.placa} />
           <KV
             label="Volume programado"
             value={`${Number(order.volumeProgramado).toLocaleString("pt-BR")} L`}
           />
-          <KV label="Lacres conferidos" value={`${order.verifiedSeals.length} / 6`} />
-          <KV label="Revisão final" value={`${order.gateChecks.length} / 3`} />
+          <KV label="Tempo da operação" value={timing.effectiveFormatted} />
+          <KV label="Revisão final (Portaria)" value={`${order.gateChecks.length} / 3`} />
         </div>
         <Section number="01" title="Ordem de produção e material">
           <dl className="report-grid">
@@ -344,7 +543,10 @@ function ReportPage() {
                   : "Pendente"
               }
             />
-            <KV label="Pausas registradas" value={String(pauseCount)} />
+            <KV
+              label="Pausas registradas"
+              value={`${pauseCount} (${timing.pausedFormatted})`}
+            />
           </dl>
           <ol className="report-timeline">
             {order.loading.events.map((e) => (
@@ -373,7 +575,7 @@ function ReportPage() {
         <Section number="06" title="Motorista e conferência final da portaria">
           <dl className="report-grid">
             <KV label="Nome do motorista" value={order.driver?.name} />
-            <KV label="RG" value={order.driver?.document} />
+            <KV label="RG" value={formatRG(order.driver?.document)} />
             <KV
               label="Dados registrados por"
               value={
@@ -384,7 +586,10 @@ function ReportPage() {
                 )
               }
             />
-            <KV label="Lacres conferidos na portaria" value={`${order.gateChecks.length} de 3 lacres`} />
+            <KV
+              label="Lacres conferidos na portaria"
+              value={`${order.gateChecks.length} de 3 lacres`}
+            />
             <KV label="Saída liberada por" value={order.finalizedBy} />
             <KV label="Data e hora da saída" value={formatDateTime(order.gateFinishedAt)} />
           </dl>
@@ -394,30 +599,88 @@ function ReportPage() {
               : "Processo ainda não encerrado. A saída depende da conclusão de todas as etapas."}
           </p>
         </Section>
-        <Section number="07" title="Linha do tempo completa do material">
+        <Section number="07" title="Linha do tempo completa do material (por etapa)">
           <p className="report-caption">
-            {events.length} eventos · horários de Brasília (America/Sao_Paulo) · ordem cronológica
+            {events.length} eventos agrupados em {groupedPhases.length} etapas · horários de
+            Brasília (America/Sao_Paulo) · tempos calculados por fase
           </p>
-          <ol className="report-timeline">
-            {events.map((e, i) => (
-              <li key={e.id}>
-                <time>
-                  <span className="report-event-number">{String(i + 1).padStart(2, "0")}</span>
-                  {formatDateTime(e.at)}
-                </time>
-                <div>
-                  <strong>{ACTIONS[e.action] || e.action}</strong>
-                  <p className="report-actor">
-                    {e.user} · {PROFILE_LABELS[e.profile] || e.profile}
-                  </p>
-                  {eventDetails(e) && <p>{eventDetails(e)}</p>}
-                  {e.justification && (
-                    <p className="report-justification">Justificativa: {e.justification}</p>
-                  )}
+          <div className="report-phase-list">
+            {groupedPhases.map((phase) => {
+              const singleActor = phase.actors.length === 1;
+              return (
+                <div
+                  key={phase.id}
+                  className={`report-phase-card ${phase.hasAlert ? "has-alert" : ""}`}
+                >
+                  <div className="report-phase-header">
+                    <div className="report-phase-title-group">
+                      <span className="report-phase-step">{phase.step}</span>
+                      <div>
+                        <h3>{phase.title}</h3>
+                        <p className="report-phase-actors">
+                          Responsável: <strong>{phase.actors.join(" · ")}</strong> ·{" "}
+                          {phase.items.length}{" "}
+                          {phase.items.length === 1 ? "registro" : "registros"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="report-phase-timing">
+                      <span className="report-phase-window">
+                        Início: <b>{formatDateTime(phase.startedAt)}</b>
+                        {phase.finishedAt !== phase.startedAt && (
+                          <>
+                            {" "}
+                            · Fim: <b>{formatDateTime(phase.finishedAt)}</b>
+                          </>
+                        )}
+                      </span>
+                      <span className="report-phase-duration">
+                        <Clock size={12} />
+                        Tempo da fase: <strong>{phase.durationLabel}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <ol className="report-phase-events-grid">
+                    {phase.items.map(({ event: e, seq }) => {
+                      const detail = eventDetails(e);
+                      const isAlertEvent = [
+                        "divergencia",
+                        "hygiene_expired",
+                        "unblock",
+                        "cancel",
+                      ].includes(e.action);
+                      return (
+                        <li
+                          key={e.id}
+                          className={`report-phase-event-chip ${isAlertEvent ? "is-alert" : ""}`}
+                        >
+                          <div className="report-chip-top">
+                            <span className="report-event-number">
+                              #{String(seq).padStart(2, "0")}
+                            </span>
+                            <strong>{ACTIONS[e.action] || e.action}</strong>
+                            <time>{formatShortTime(e.at)}</time>
+                          </div>
+                          {detail && <p className="report-chip-detail">{detail}</p>}
+                          {!singleActor && (
+                            <p className="report-chip-actor">
+                              {e.user} · {PROFILE_LABELS[e.profile] || e.profile}
+                            </p>
+                          )}
+                          {e.justification && (
+                            <p className="report-justification">
+                              Justificativa: {e.justification}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </div>
-              </li>
-            ))}
-          </ol>
+              );
+            })}
+          </div>
         </Section>
         <footer className="report-footer">
           <span>{order.code} · Controle de Lacres</span>

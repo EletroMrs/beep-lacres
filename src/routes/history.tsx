@@ -3,17 +3,23 @@ import { DateInput } from "@/components/DateInput";
 import { formatDate, formatDateTime, todayISO } from "@/lib/dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { FileBarChart2, Download, Search, ArrowUpRight } from "lucide-react";
+import { FileBarChart2, Download, Search, ArrowUpRight, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { listOrders } from "@/services/api";
+import { useProfile } from "@/context/ProfileContext";
+import { deleteOrder, listOrders } from "@/services/api";
 import { STATUS_LABELS } from "@/config/status";
 import type { Order } from "@/types/domain";
+
 export const Route = createFileRoute("/history")({
   head: () => ({ meta: [{ title: "Relatórios e histórico — Controle de Lacres" }] }),
   component: HistoryPage,
 });
+
 function HistoryPage() {
+  const { profile } = useProfile();
+  const isAdmin = profile === "admin";
   const [orders, setOrders] = useState<Order[]>([]);
   const [q, setQ] = useState("");
   const [scope, setScope] = useState("encerradas");
@@ -22,6 +28,24 @@ function HistoryPage() {
   const [to, setTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const confirmDelete = async () => {
+    if (!orderToDelete) return;
+    setDeleteBusy(true);
+    try {
+      await deleteOrder(orderToDelete.id);
+      setOrders((prev) => prev.filter((item) => item.id !== orderToDelete.id));
+      toast.success(`Ordem ${orderToDelete.code} excluída com sucesso.`);
+      setOrderToDelete(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível excluir a ordem.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     listOrders()
@@ -38,6 +62,7 @@ function HistoryPage() {
       active = false;
     };
   }, []);
+
   const filtered = orders.filter((o) => {
     const day = todayISO(new Date(o.createdAt));
     return (
@@ -53,6 +78,7 @@ function HistoryPage() {
       )
     );
   });
+
   const exportCSV = () => {
     const cell = (v: unknown) =>
       '"' +
@@ -105,6 +131,7 @@ function HistoryPage() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
   return (
     <AppShell>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -246,19 +273,93 @@ function HistoryPage() {
                     {o.gateFinishedAt ? formatDateTime(o.gateFinishedAt) : "Pendente"}
                   </td>
                   <td data-label="Relatório">
-                    <Link
-                      className="inline-flex items-center gap-1 text-brand text-xs"
-                      to="/orders/$id/report"
-                      params={{ id: o.id }}
-                    >
-                      Abrir
-                      <ArrowUpRight size={14} />
-                    </Link>
+                    <div className="inline-flex items-center gap-2">
+                      <Link
+                        className="inline-flex items-center gap-1 text-brand text-xs"
+                        to="/orders/$id/report"
+                        params={{ id: o.id }}
+                      >
+                        Abrir
+                        <ArrowUpRight size={14} />
+                      </Link>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setOrderToDelete(o)}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-danger/25 bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
+                          title="Excluir ordem (Administrador)"
+                          aria-label={`Excluir ordem ${o.code}`}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {orderToDelete && (
+        <div
+          className="modal-backdrop backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-history-order-title"
+        >
+          <div className="modal-card max-w-md border-danger/35 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="section-icon !w-11 !h-11 !bg-danger/10 !border-danger/30 !text-danger shrink-0">
+                  <Trash2 size={20} />
+                </span>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-danger">
+                    Ação exclusiva de Administrador
+                  </span>
+                  <h2
+                    id="delete-history-order-title"
+                    className="text-base font-bold text-foreground mt-0.5"
+                  >
+                    Apagar ordem {orderToDelete.code}?
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="login-close-btn"
+                onClick={() => !deleteBusy && setOrderToDelete(null)}
+                aria-label="Fechar"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+              Esta ação apagará permanentemente a ordem <strong>{orderToDelete.code}</strong> (placa{" "}
+              <strong>{orderToDelete.placa}</strong>) e liberará todos os lacres vinculados a ela.
+            </p>
+            <div className="flex items-center justify-end gap-2.5 mt-5 pt-4 border-t border-panel-border">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={deleteBusy}
+                onClick={() => setOrderToDelete(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                disabled={deleteBusy}
+                onClick={() => void confirmDelete()}
+              >
+                <Trash2 size={15} />
+                {deleteBusy ? "Excluindo…" : "Sim, apagar ordem"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </AppShell>

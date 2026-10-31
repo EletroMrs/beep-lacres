@@ -15,6 +15,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Building2,
+  Plus,
 } from "lucide-react";
 import { useProfile } from "@/context/ProfileContext";
 import { PROFILE_LABELS } from "@/config/status";
@@ -304,26 +305,66 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <nav aria-label="Menu móvel" className="mobile-nav print:hidden">
-        {flatNav.map((n) => {
-          const Icon = n.icon;
-          const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
-          return (
+        <div className="mobile-nav-side mobile-nav-left">
+          <Link
+            to="/"
+            className={`mobile-nav-link ${pathname === "/" ? "is-active text-brand" : "text-muted-foreground"}`}
+          >
+            <LayoutDashboard size={19} />
+            <span>Visão geral</span>
+          </Link>
+
+          <Link
+            to="/history"
+            onClick={(e) => {
+              if (!user) {
+                e.preventDefault();
+                openLogin("/history");
+              }
+            }}
+            className={`mobile-nav-link ${pathname.startsWith("/history") ? "is-active text-brand" : "text-muted-foreground"}`}
+          >
+            <FileBarChart2 size={19} />
+            <span>Relatórios</span>
+          </Link>
+        </div>
+
+        {(!user || ["admin", "lideranca"].includes(profile)) && (
+          <Link
+            to="/orders/new"
+            onClick={(e) => {
+              if (!user) {
+                e.preventDefault();
+                openLogin("/orders/new");
+              }
+            }}
+            className={`mobile-nav-create-btn ${pathname === "/orders/new" ? "is-active" : ""}`}
+            aria-label="Cadastrar nova ordem"
+          >
+            <span className="mobile-create-fab">
+              <Plus size={22} strokeWidth={2.75} />
+            </span>
+            <span className="mobile-create-label">Nova ordem</span>
+          </Link>
+        )}
+
+        <div className="mobile-nav-side mobile-nav-right">
+          {(!user || ["admin", "lideranca"].includes(profile)) && (
             <Link
+              to="/admin"
               onClick={(e) => {
-                if (!user && n.to !== "/") {
+                if (!user) {
                   e.preventDefault();
-                  openLogin(n.to);
+                  openLogin("/admin");
                 }
               }}
-              key={n.to}
-              to={n.to}
-              className={active ? "is-active text-brand" : "text-muted-foreground"}
+              className={`mobile-nav-link ${pathname.startsWith("/admin") ? "is-active text-brand" : "text-muted-foreground"}`}
             >
-              <Icon size={20} />
-              <span>{n.label}</span>
+              <Users size={19} />
+              <span>Cadastros</span>
             </Link>
-          );
-        })}
+          )}
+        </div>
       </nav>
     </div>
   );

@@ -24,8 +24,11 @@ import {
   ShieldCheck,
   EyeOff,
   Eye,
+  Trash2,
+  X,
 } from "lucide-react";
-import { listOrders } from "@/services/api";
+import { toast } from "sonner";
+import { deleteOrder, listOrders } from "@/services/api";
 import { useProfile } from "@/context/ProfileContext";
 import type { Order } from "@/types/domain";
 import { STATUS_LABELS } from "@/config/status";
@@ -274,6 +277,9 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
     [clock, setClock] = useState(""),
     [nowMs, setNowMs] = useState(() => Date.now());
   const [isDark, setIsDark] = useState(false);
+  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const isAdmin = profile === "admin";
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains("dark"));
@@ -364,7 +370,17 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
 
   useEffect(() => {
     if (!tv) return;
-    const measure = () => setCapacity(Math.max(1, Math.floor((window.innerHeight - 250) / 215)));
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      setTv(false);
+      return;
+    }
+    const measure = () => {
+      if (window.matchMedia("(max-width: 1023px)").matches) {
+        setTv(false);
+        return;
+      }
+      setCapacity(Math.max(1, Math.floor((window.innerHeight - 250) / 215)));
+    };
     measure();
     const tickClock = () => {
       setClock(
@@ -488,6 +504,21 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
     }
   };
 
+  const confirmDeleteOrder = async () => {
+    if (!orderToDelete) return;
+    setDeleteBusy(true);
+    try {
+      await deleteOrder(orderToDelete.id);
+      setOrders((prev) => prev.filter((item) => item.id !== orderToDelete.id));
+      toast.success(`Ordem ${orderToDelete.code} excluída com sucesso.`);
+      setOrderToDelete(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível excluir a ordem.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   const renderOperationCard = (
     o: Order,
     telemetry: OrderTelemetry,
@@ -506,7 +537,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
       }}
       className={`operation-card ${o.status === "em_carregamento" ? "is-loading-active" : ""} ${o.status.startsWith("bloqueado") ? "is-blocked-card" : ""}`}
     >
-      {/* Topo: Etapa/Status + Cor do Lacre + Cronômetro Total */}
+      {/* Topo: Etapa/Status + Cor do Lacre + Cronômetro Total + Excluir (Admin) */}
       <div className="flex justify-between items-center gap-1.5">
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           {showPhaseBadge && (
@@ -529,13 +560,30 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
             <span className="card-status-pill is-brand">Liberado</span>
           )}
         </div>
-        <span
-          className={`card-elapsed-badge shrink-0 ${telemetry.isDelayed ? "is-delayed" : ""}`}
-          title={`Tempo total em operação: ${telemetry.totalElapsedFormatted} · Na etapa atual: ${telemetry.stageElapsedFormatted}`}
-        >
-          <Timer size={11} />
-          {telemetry.totalElapsedFormatted}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`card-elapsed-badge shrink-0 ${telemetry.isDelayed ? "is-delayed" : ""}`}
+            title={`Tempo total em operação: ${telemetry.totalElapsedFormatted} · Na etapa atual: ${telemetry.stageElapsedFormatted}`}
+          >
+            <Timer size={11} />
+            {telemetry.totalElapsedFormatted}
+          </span>
+          {isAdmin && !tv && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setOrderToDelete(o);
+              }}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-danger/25 bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
+              title="Excluir ordem (Administrador)"
+              aria-label={`Excluir ordem ${o.code}`}
+            >
+              <Trash2 size={12} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* INFORMAÇÃO PRINCIPAL: Código do Material + Lote, Volume e TQ */}
@@ -664,21 +712,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
     <div className={`operations-dashboard ${tv ? "tv-dashboard" : ""}`} data-tv={tv}>
       <div className="dashboard-heading">
         <div>
-          <div className="flex items-center gap-2.5">
-            <span className="eyebrow">TORRE DE RASTREABILIDADE</span>
-            {tv && (
-              <span className="tv-live-pill">
-                <span className="tv-live-dot" /> MONITORAMENTO AO VIVO
-              </span>
-            )}
-          </div>
           <h1>Visão geral da operação</h1>
-          {!tv && (
-            <p className="text-xs text-muted-foreground mt-1.5">
-              Monitoramento em tempo real de tempo de processo, operadores em atuação e último
-              registro de estágio de cada carreta-tanque.
-            </p>
-          )}
         </div>
 
         <div className="dashboard-heading-actions">
@@ -727,7 +761,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
 
           {!embedded && (
             <button
-              className="secondary-button"
+              className="secondary-button tv-mode-toggle-btn"
               onClick={() => {
                 setTv((v) => !v);
                 setPage(0);
@@ -738,7 +772,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
             </button>
           )}
           {!tv && canCreate && (
-            <Link to="/orders/new" onClick={createClick} className="primary-button">
+            <Link to="/orders/new" onClick={createClick} className="primary-button create-order-btn">
               <Plus size={17} />
               Cadastrar ordem
             </Link>
@@ -1106,20 +1140,33 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                     </td>
 
                     <td className="text-right">
-                      <Link
-                        to={telemetry.phase.route}
-                        params={{ id: o.id }}
-                        onClick={(e) => {
-                          if (!user) {
-                            e.preventDefault();
-                            openLogin(telemetry.phase.route.replace("$id", o.id));
-                          }
-                        }}
-                        className="secondary-button !py-1.5 !px-3 text-xs"
-                      >
-                        <span>Abrir</span>
-                        <ArrowUpRight size={13} />
-                      </Link>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Link
+                          to={telemetry.phase.route}
+                          params={{ id: o.id }}
+                          onClick={(e) => {
+                            if (!user) {
+                              e.preventDefault();
+                              openLogin(telemetry.phase.route.replace("$id", o.id));
+                            }
+                          }}
+                          className="secondary-button !py-1.5 !px-3 text-xs"
+                        >
+                          <span>Abrir</span>
+                          <ArrowUpRight size={13} />
+                        </Link>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setOrderToDelete(o)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-danger/25 bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
+                            title="Excluir ordem (Administrador)"
+                            aria-label={`Excluir ordem ${o.code}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1199,6 +1246,81 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
           <span className="font-semibold text-foreground">AkzoNobel · Planta Santo André</span>
         )}
       </div>
+
+      {orderToDelete && (
+        <div
+          className="modal-backdrop backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-card-title"
+        >
+          <div className="modal-card max-w-md border-danger/35 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="section-icon !w-11 !h-11 !bg-danger/10 !border-danger/30 !text-danger shrink-0">
+                  <Trash2 size={20} />
+                </span>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-danger">
+                    Ação exclusiva de Administrador
+                  </span>
+                  <h2 id="delete-card-title" className="text-base font-bold text-foreground mt-0.5">
+                    Apagar ordem {orderToDelete.code}?
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="login-close-btn"
+                onClick={() => !deleteBusy && setOrderToDelete(null)}
+                aria-label="Fechar"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-panel-border bg-panel-elev p-3.5 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Material / Lote:</span>
+                <strong className="text-foreground">
+                  {orderToDelete.produtoCodigo} · {orderToDelete.lote || "—"}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Placa / Destino:</span>
+                <strong className="text-foreground">
+                  {orderToDelete.placa} · {orderToDelete.destino}
+                </strong>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+              Esta ação apagará permanentemente este card/ordem e liberará todos os lacres
+              vinculados a ele. Use para remover ordens de teste ou abertas por engano.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 mt-5 pt-4 border-t border-panel-border">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={deleteBusy}
+                onClick={() => setOrderToDelete(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                disabled={deleteBusy}
+                onClick={() => void confirmDeleteOrder()}
+              >
+                <Trash2 size={15} />
+                {deleteBusy ? "Excluindo…" : "Sim, apagar ordem"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

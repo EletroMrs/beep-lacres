@@ -1,9 +1,9 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { ShieldAlert, LockKeyhole, Check, X } from "lucide-react";
+import { ShieldAlert, LockKeyhole, Check, X, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ORDER_UPDATED, sessionScope } from "@/services/orderCache";
-import { getOrder, unblock } from "@/services/api";
+import { deleteOrder, getOrder, unblock } from "@/services/api";
 import { useActor, useProfile } from "@/context/ProfileContext";
 import type { Order } from "@/types/domain";
 
@@ -31,6 +31,8 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   useEffect(() => {
     if (!id || !userId) {
@@ -85,19 +87,49 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
     (blocked || ["finalizado", "cancelado"].includes(order.status) || !permitted);
 
   const canUnblock = ["admin", "lideranca"].includes(actor.profile);
+  const isAdmin = actor.profile === "admin";
+
+  async function handleDeleteOrder() {
+    if (!id) return;
+    setDeleteBusy(true);
+    try {
+      await deleteOrder(id);
+      toast.success(`Ordem ${order?.code || ""} excluída com sucesso.`);
+      setDeleteConfirmOpen(false);
+      await nav({ to: "/" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao excluir ordem");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
 
   return (
     <>
-      <div className="order-progress print:hidden" aria-label="Etapas da ordem">
-        {STEPS.map(([key, label], i) => (
-          <div
-            key={key}
-            className={`progress-step ${i === current ? "current" : i < current ? "complete" : ""}`}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <div className="order-progress flex-1 !mb-0" aria-label="Etapas da ordem">
+          {STEPS.map(([key, label], i) => (
+            <div
+              key={key}
+              className={`progress-step ${i === current ? "current" : i < current ? "complete" : ""}`}
+            >
+              <span>{i < current ? <Check size={11} /> : i + 1}</span>
+              <p>{label}</p>
+            </div>
+          ))}
+        </div>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setDeleteConfirmOpen(true)}
+            title="Excluir esta ordem permanentemente (exclusivo Administrador)"
+            className="secondary-button !py-2 !px-3 text-xs !text-danger !border-danger/30 hover:!bg-danger/10 shrink-0"
           >
-            <span>{i < current ? <Check size={11} /> : i + 1}</span>
-            <p>{label}</p>
-          </div>
-        ))}
+            <Trash2 size={14} />
+            <span>Excluir ordem</span>
+          </button>
+        )}
       </div>
 
       {blocked && page !== "checklist" && (
@@ -177,8 +209,13 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-semibold">Desbloquear ordem com ressalva</h2>
-              <button type="button" aria-label="Fechar" onClick={() => setOpen(false)}>
-                <X size={20} />
+              <button
+                type="button"
+                aria-label="Fechar"
+                onClick={() => setOpen(false)}
+                className="login-close-btn"
+              >
+                <X size={18} />
               </button>
             </div>
             <p className="page-description">
@@ -203,6 +240,76 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
               Registrar ressalva e desbloquear
             </button>
           </form>
+        </div>
+      )}
+
+      {deleteConfirmOpen && (
+        <div className="modal-backdrop backdrop-blur-md">
+          <div className="modal-card max-w-md">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="section-icon !w-10 !h-10 !rounded-xl bg-danger/10 text-danger">
+                  <Trash2 size={20} />
+                </span>
+                <div>
+                  <span className="eyebrow !text-danger">AÇÃO EXCLUSIVA DE ADMINISTRADOR</span>
+                  <h2 className="text-lg font-bold mt-0.5">Excluir ordem permanentemente?</h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar"
+                onClick={() => setDeleteConfirmOpen(false)}
+                className="login-close-btn"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-panel-border bg-panel-elev p-3.5 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Ordem:</span>
+                <strong className="font-mono text-foreground">{order.code}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Material / Lote:</span>
+                <strong className="text-foreground">
+                  {order.produtoCodigo} · Lote {order.lote}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Carreta / Destino:</span>
+                <strong className="text-foreground">
+                  {order.placa} · {order.destino}
+                </strong>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-muted-foreground leading-relaxed">
+              Esta ação removerá todo o card, histórico e lacres vinculados a esta ordem do banco de
+              dados. Ideal para remover ordens de teste ou abertas incorretamente.
+            </p>
+
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteConfirmOpen(false)}
+                className="secondary-button"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => void handleDeleteOrder()}
+                className="primary-button !bg-danger hover:!bg-danger/90"
+              >
+                <Trash2 size={15} />
+                <span>{deleteBusy ? "Excluindo…" : "Sim, excluir ordem"}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </>
