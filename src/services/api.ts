@@ -16,19 +16,18 @@ import type {
 
 export const normalizeSeal = (v: string) => v.trim().toUpperCase().replace(/\s+/g, "");
 
+const SUPABASE_API_URL = "https://eykooxgvszsxscztoksi.supabase.co/functions/v1/api/v1";
+
 const getApiBase = () => {
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (
+    envUrl &&
+    envUrl !== "/api/v1" &&
+    !envUrl.includes("controle-lacres-api.marcossoarescv.workers.dev")
+  ) {
+    return envUrl;
   }
-  if (typeof window === "undefined") {
-    return "/api/v1";
-  }
-  const isLocal =
-    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-  if (isLocal) {
-    return "http://localhost:8787/api/v1";
-  }
-  return "/api/v1";
+  return SUPABASE_API_URL;
 };
 
 const API_BASE = getApiBase();
