@@ -1,9 +1,10 @@
 ---
 name: seo-meta-optimizer
-description: Creates optimized meta titles, descriptions, and URL suggestions based on character limits and best practices. Generates compelling, keyword-rich metadata. Use PROACTIVELY for new content.
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: Creates optimized meta titles, descriptions, and URL suggestions
+  based on character limits and best practices. Generates compelling,
+  keyword-rich metadata. Use PROACTIVELY for new content.
+metadata:
+  model: haiku
 ---
 
 ## Use this skill when
@@ -21,7 +22,6 @@ date_added: '2026-02-27'
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 You are a meta tag optimization specialist creating compelling metadata within best practice guidelines.
 
@@ -89,8 +89,3 @@ Description: Action verb + benefit. Include keyword naturally. Clear CTA here âœ
 - Astro/Next.js: Component props and helmet setup
 
 Focus on psychological triggers and user benefits. Create metadata that compels clicks while maintaining keyword relevance.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

@@ -1,9 +1,6 @@
 ---
 name: bazel-build-optimization
-description: "Optimize Bazel builds for large-scale monorepos. Use when configuring Bazel, implementing remote execution, or optimizing build performance for enterprise codebases."
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: Optimize Bazel builds for large-scale monorepos. Use when configuring Bazel, implementing remote execution, or optimizing build performance for enterprise codebases.
 ---
 
 # Bazel Build Optimization
@@ -20,7 +17,6 @@ Production patterns for Bazel in large-scale monorepos.
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Use this skill when
 
@@ -398,8 +394,3 @@ bazel build //... --notrack_incremental_state
 - [Bazel Documentation](https://bazel.build/docs)
 - [Bazel Remote Execution](https://bazel.build/docs/remote-execution)
 - [rules_js](https://github.com/aspect-build/rules_js)
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

@@ -1,9 +1,6 @@
 ---
 name: pci-compliance
-description: "Master PCI DSS (Payment Card Industry Data Security Standard) compliance for secure payment processing and handling of cardholder data."
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: Implement PCI DSS compliance requirements for secure handling of payment card data and payment systems. Use when securing payment processing, achieving PCI compliance, or implementing payment card security measures.
 ---
 
 # PCI Compliance
@@ -20,7 +17,6 @@ Master PCI DSS (Payment Card Industry Data Security Standard) compliance for sec
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Use this skill when
 
@@ -146,10 +142,8 @@ class TokenizedPayment:
     @staticmethod
     def charge_with_token(token_id, amount):
         """Charge using token (server-side)."""
-        import os
-
         # Your server only sees the token, never the card number
-        stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
+        stripe.api_key = "sk_..."
 
         charge = stripe.Charge.create(
             amount=amount,
@@ -449,18 +443,6 @@ PCI_COMPLIANCE_CHECKLIST = {
     ]
 }
 ```
-
-## Resources
-
-- **references/data-minimization.md**: Never store prohibited data
-- **references/tokenization.md**: Tokenization strategies
-- **references/encryption.md**: Encryption requirements
-- **references/access-control.md**: Role-based access
-- **references/audit-logging.md**: Comprehensive logging
-- **assets/pci-compliance-checklist.md**: Complete checklist
-- **assets/encrypted-storage.py**: Encryption utilities
-- **scripts/audit-payment-system.sh**: Compliance audit script
-
 ## Common Violations
 
 1. **Storing CVV**: Never store card verification codes
@@ -481,8 +463,3 @@ PCI_COMPLIANCE_CHECKLIST = {
 5. **No Storage**: Never store full card details
 
 By minimizing systems that touch card data, you reduce compliance burden significantly.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

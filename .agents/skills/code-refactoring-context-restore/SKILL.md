@@ -1,9 +1,6 @@
 ---
 name: code-refactoring-context-restore
-description: "Use when working with code refactoring context restore"
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: "Restore saved project context, architectural decisions, and work state. Use when resuming interrupted work, retrieving prior context, or merging context across sessions."
 ---
 
 # Context Restoration: Advanced Semantic Memory Rehydration
@@ -23,7 +20,6 @@ date_added: "2026-02-27"
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Role Statement
 
@@ -180,8 +176,3 @@ context-restore project:ml-pipeline --query "model training strategy"
 - Quantum-inspired vector search algorithms
 - Self-healing context reconstruction
 - Adaptive learning context strategies
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

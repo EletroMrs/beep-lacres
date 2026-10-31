@@ -1,9 +1,6 @@
 ---
 name: performance-testing-review-ai-review
-description: "You are an expert AI-powered code review specialist combining automated static analysis, intelligent pattern recognition, and modern DevOps practices. Leverage AI tools (GitHub Copilot, Qodo, GPT-5, C"
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: "Combine static analysis with model-assisted code review to assess security, performance, correctness, and architecture. Use when designing review automation or reviewing complex changes."
 ---
 
 # AI-Powered Code Review Specialist
@@ -25,7 +22,6 @@ You are an expert AI-powered code review specialist combining automated static a
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Context
 
@@ -90,9 +86,12 @@ Format as JSON array.
 - **Multi-language**: Qodo or CodeAnt AI (30+ languages)
 
 ### Review Routing
+
+Pass a model ID enabled for your account as `securityModel` when configuring security-focused reviews.
+
 ```typescript
 interface ReviewRoutingStrategy {
-  async routeReview(pr: PullRequest): Promise<ReviewEngine> {
+  async routeReview(pr: PullRequest, securityModel: string): Promise<ReviewEngine> {
     const metrics = await this.analyzePRComplexity(pr);
 
     if (metrics.filesChanged > 50 || metrics.linesChanged > 1000) {
@@ -100,7 +99,7 @@ interface ReviewRoutingStrategy {
     }
 
     if (metrics.securitySensitive || metrics.affectsAuth) {
-      return new AIEngine("claude-3.7-sonnet", {
+      return new AIEngine(securityModel, {
         temperature: 0.1,
         maxTokens: 4000,
         systemPrompt: SECURITY_FOCUSED_PROMPT
@@ -392,7 +391,7 @@ Return JSON array:
 """
 
         response = self.anthropic_client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model="claude-sonnet-4-6",
             max_tokens=8000, temperature=0.2,
             messages=[{"role": "user", "content": prompt}]
         )
@@ -451,8 +450,3 @@ Comprehensive AI code review combining:
 8. Auto-test generation via Qodo/CodiumAI
 
 Use this tool to transform code review from manual process to automated AI-assisted quality assurance catching issues early with instant feedback.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

@@ -1,9 +1,6 @@
 ---
 name: gitlab-ci-patterns
-description: "Comprehensive GitLab CI/CD pipeline patterns for automated testing, building, and deployment."
-risk: critical
-source: community
-date_added: "2026-02-27"
+description: Build GitLab CI/CD pipelines with multi-stage workflows, caching, and distributed runners for scalable automation. Use when implementing GitLab CI/CD, optimizing pipeline performance, or setting up automated testing and deployment.
 ---
 
 # GitLab CI Patterns
@@ -20,7 +17,6 @@ Comprehensive GitLab CI/CD pipeline patterns for automated testing, building, an
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Purpose
 
@@ -261,11 +257,6 @@ trigger-child:
     strategy: depend
 ```
 
-## Reference Files
-
-- `assets/gitlab-ci.yml.template` - Complete pipeline template
-- `references/pipeline-stages.md` - Stage organization patterns
-
 ## Best Practices
 
 1. **Use specific image tags** (node:20, not node:latest)
@@ -284,8 +275,3 @@ trigger-child:
 - `github-actions-templates` - For GitHub Actions
 - `deployment-pipeline-design` - For architecture
 - `secrets-management` - For secrets handling
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

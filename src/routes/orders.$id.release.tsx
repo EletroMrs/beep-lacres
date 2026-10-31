@@ -149,7 +149,7 @@ function ReleasePage() {
         <button
           disabled={!isLeader || !allChecked}
           onClick={submit}
-          className="mt-4 w-full rounded-md bg-success px-4 py-3 font-medium text-background hover:bg-success/90 disabled:opacity-40"
+          className="mt-4 w-full rounded-md bg-success px-4 py-3 font-medium text-white hover:bg-success/90 disabled:opacity-40"
         >
           Liberar carregamento (LOTO retirado)
         </button>

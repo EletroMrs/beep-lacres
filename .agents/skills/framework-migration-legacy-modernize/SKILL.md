@@ -1,9 +1,6 @@
 ---
 name: framework-migration-legacy-modernize
-description: "Orchestrate a comprehensive legacy system modernization using the strangler fig pattern, enabling gradual replacement of outdated components while maintaining continuous business operations through ex"
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: "Modernize legacy systems incrementally using the strangler fig pattern. Use when replacing components while preserving business operations, test coverage, and integration contracts."
 ---
 
 # Legacy Code Modernization Workflow
@@ -27,7 +24,6 @@ Orchestrate a comprehensive legacy system modernization using the strangler fig 
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Phase 1: Legacy Assessment and Risk Analysis
 
@@ -133,8 +129,3 @@ Orchestrate a comprehensive legacy system modernization using the strangler fig 
 - Complete documentation enabling new developer onboarding in <1 week
 
 Target: $ARGUMENTS
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

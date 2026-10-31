@@ -1,9 +1,6 @@
 ---
 name: godot-gdscript-patterns
-description: "Master Godot 4 GDScript patterns including signals, scenes, state machines, and optimization. Use when building Godot games, implementing game systems, or learning GDScript best practices."
-risk: safe
-source: community
-date_added: "2026-02-27"
+description: Master Godot 4 GDScript patterns including signals, scenes, state machines, and optimization. Use when building Godot games, implementing game systems, or learning GDScript best practices.
 ---
 
 # Godot GDScript Patterns
@@ -29,13 +26,9 @@ Production patterns for Godot 4.x game development with GDScript, covering archi
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
+- Follow strict GDScript example style: avoid inferred assignment and declare variables, constants, parameters, and return types explicitly.
 - If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Resources
 
 - `resources/implementation-playbook.md` for detailed patterns and examples.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

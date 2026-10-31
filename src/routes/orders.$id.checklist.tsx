@@ -252,7 +252,7 @@ function ChecklistPage() {
                           key={value}
                           type="button"
                           disabled={!allowed || busy || certificateBusy}
-                          className={`rounded-lg px-4 py-2 text-xs font-semibold ${response?.answer === value ? (value === "sim" ? "bg-success text-background" : value === "nao" ? "bg-danger text-white" : "bg-warn text-background") : "bg-panel text-muted-foreground"}`}
+                          className={`rounded-lg px-4 py-2 text-xs font-semibold ${response?.answer === value ? (value === "sim" ? "bg-success text-white" : value === "nao" ? "bg-danger text-white" : "bg-warn text-white") : "bg-panel text-muted-foreground"}`}
                           onClick={() => {
                             if (value === "nao") {
                               const note = prompt("Descreva a observação para resposta 'Não':");

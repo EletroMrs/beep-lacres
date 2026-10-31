@@ -1,9 +1,6 @@
 ---
 name: secrets-management
-description: "Secure secrets management practices for CI/CD pipelines using Vault, AWS Secrets Manager, and other tools."
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: Implement secure secrets management for CI/CD pipelines using Vault, AWS Secrets Manager, or native platform solutions. Use when handling sensitive credentials, rotating secrets, or securing CI/CD environments.
 ---
 
 # Secrets Management
@@ -131,7 +128,6 @@ deploy:
       # Use $DB_PASSWORD, $API_KEY
 ```
 
-**Reference:** See `references/vault-setup.md`
 
 ## AWS Secrets Manager
 
@@ -207,7 +203,6 @@ deploy:
       echo "Deploying with ${{ secrets.PROD_API_KEY }}"
 ```
 
-**Reference:** See `references/github-secrets.md`
 
 ## GitLab CI/CD Variables
 
@@ -355,18 +350,8 @@ secret-scan:
   allow_failure: false
 ```
 
-## Reference Files
-
-- `references/vault-setup.md` - HashiCorp Vault configuration
-- `references/github-secrets.md` - GitHub Secrets best practices
-
 ## Related Skills
 
 - `github-actions-templates` - For GitHub Actions integration
 - `gitlab-ci-patterns` - For GitLab CI integration
 - `deployment-pipeline-design` - For pipeline architecture
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

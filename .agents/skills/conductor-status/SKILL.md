@@ -1,9 +1,8 @@
 ---
 name: conductor-status
-description: "Display project status, active tracks, and next actions"
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: Display project status, active tracks, and next actions
+metadata:
+  argument-hint: "[track-id] [--detailed]"
 ---
 
 # Conductor Status
@@ -25,7 +24,6 @@ Display the current status of the Conductor project, including overall progress,
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Pre-flight Checks
 
@@ -337,8 +335,3 @@ If invoked with `--json`:
   "blockers": []
 }
 ```
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

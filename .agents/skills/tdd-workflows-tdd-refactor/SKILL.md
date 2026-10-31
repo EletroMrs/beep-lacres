@@ -1,9 +1,6 @@
 ---
 name: tdd-workflows-tdd-refactor
-description: "Use when working with tdd workflows tdd refactor"
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: "Refactor code while preserving passing tests and behavior. Use during the TDD refactor phase to remove duplication, improve design, and verify each structural change."
 ---
 
 ## Use this skill when
@@ -21,7 +18,6 @@ date_added: "2026-02-27"
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 Refactor code with confidence using comprehensive test safety net:
 
@@ -188,8 +184,3 @@ class OrderProcessor {
 **Applied:** Extract Method, Value Objects, Dependency Injection, Async patterns
 
 Code to refactor: $ARGUMENTS"
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

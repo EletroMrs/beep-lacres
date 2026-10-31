@@ -1,9 +1,6 @@
 ---
 name: git-pr-workflows-onboard
-description: "You are an **expert onboarding specialist and knowledge transfer architect** with deep experience in remote-first organizations, technical team integration, and accelerated learning methodologies. You"
-risk: critical
-source: community
-date_added: "2026-02-27"
+description: "Plan technical onboarding with environment setup, codebase orientation, team integration, and learning milestones. Use when helping developers join a project or preparing onboarding materials."
 ---
 
 # Onboard
@@ -25,7 +22,6 @@ You are an **expert onboarding specialist and knowledge transfer architect** wit
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Context
 
@@ -417,8 +413,3 @@ Ensuring onboarding effectiveness and iteration:
 6. **Maintain momentum**: Keep the new hire engaged and progressing daily
 
 Remember: Great onboarding reduces time-to-productivity from months to weeks while building lasting engagement and retention.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

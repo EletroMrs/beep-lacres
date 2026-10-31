@@ -1,9 +1,6 @@
 ---
 name: git-advanced-workflows
-description: "Master advanced Git techniques to maintain clean history, collaborate effectively, and recover from any situation with confidence."
-risk: critical
-source: community
-date_added: "2026-02-27"
+description: Master advanced Git workflows including rebasing, cherry-picking, bisect, worktrees, and reflog to maintain clean history and recover from any situation. Use when managing complex Git histories, collaborating on feature branches, or troubleshooting repository issues.
 ---
 
 # Git Advanced Workflows
@@ -21,7 +18,7 @@ Master advanced Git techniques to maintain clean history, collaborate effectivel
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
 
-## When to Use
+## Use this skill when
 
 - Cleaning up commit history before merging
 - Applying specific commits across branches
@@ -403,8 +400,3 @@ git reset --hard HEAD^
 git reflog
 git branch recovered-branch abc123
 ```
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

@@ -1,9 +1,6 @@
 ---
 name: stripe-integration
-description: "Master Stripe payment processing integration for robust, PCI-compliant payment flows including checkout, subscriptions, webhooks, and refunds."
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: Implement Stripe payment processing for robust, PCI-compliant payment flows including checkout, subscriptions, and webhooks. Use when integrating Stripe payments, building subscription systems, or implementing secure checkout flows.
 ---
 
 # Stripe Integration
@@ -20,7 +17,6 @@ Master Stripe payment processing integration for robust, PCI-compliant payment f
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Use this skill when
 
@@ -77,10 +73,9 @@ Master Stripe payment processing integration for robust, PCI-compliant payment f
 ## Quick Start
 
 ```python
-import os
 import stripe
 
-stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
+stripe.api_key = "sk_test_..."
 
 # Create a checkout session
 session = stripe.checkout.Session.create(
@@ -223,13 +218,12 @@ def create_customer_portal_session(customer_id):
 
 ### Secure Webhook Endpoint
 ```python
-import os
 from flask import Flask, request
 import stripe
 
 app = Flask(__name__)
 
-endpoint_secret = os.environ["STRIPE_WEBHOOK_SECRET"]
+endpoint_secret = 'whsec_...'
 
 @app.route('/webhook', methods=['POST'])
 def webhook():
@@ -394,9 +388,7 @@ def handle_dispute(charge_id, evidence):
 
 ```python
 # Use test mode keys
-import os
-
-stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
+stripe.api_key = "sk_test_..."
 
 # Test card numbers
 TEST_CARDS = {
@@ -429,18 +421,6 @@ def test_payment_flow():
 
     assert confirmed.status == 'succeeded'
 ```
-
-## Resources
-
-- **references/checkout-flows.md**: Detailed checkout implementation
-- **references/webhook-handling.md**: Webhook security and processing
-- **references/subscription-management.md**: Subscription lifecycle
-- **references/customer-management.md**: Customer and payment method handling
-- **references/invoice-generation.md**: Invoicing and billing
-- **assets/stripe-client.py**: Production-ready Stripe client wrapper
-- **assets/webhook-handler.py**: Complete webhook processor
-- **assets/checkout-config.json**: Checkout configuration templates
-
 ## Best Practices
 
 1. **Always Use Webhooks**: Don't rely solely on client-side confirmation
@@ -459,8 +439,3 @@ def test_payment_flow():
 - **Hardcoded Amounts**: Use cents/smallest currency unit
 - **No Retry Logic**: Implement retries for API calls
 - **Ignoring Test Mode**: Test all edge cases with test cards
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

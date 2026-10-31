@@ -1,9 +1,6 @@
 ---
 name: incident-response-smart-fix
-description: "[Extended thinking: This workflow implements a sophisticated debugging and resolution pipeline that leverages AI-assisted debugging tools and observability platforms to systematically diagnose and res"
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: "Investigate production issues, isolate root causes, implement focused fixes, and verify recovery with regression tests. Use when resolving failures across application or infrastructure components."
 ---
 
 # Intelligent Issue Resolution with Multi-Agent Orchestration
@@ -30,8 +27,3 @@ date_added: "2026-02-27"
 ## Resources
 
 - `resources/implementation-playbook.md` for detailed patterns and examples.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

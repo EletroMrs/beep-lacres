@@ -1,9 +1,6 @@
 ---
 name: slo-implementation
-description: "Framework for defining and implementing Service Level Indicators (SLIs), Service Level Objectives (SLOs), and error budgets."
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: Define and implement Service Level Indicators (SLIs) and Service Level Objectives (SLOs) with error budgets and alerting. Use when establishing reliability targets, implementing SRE practices, or measuring service performance.
 ---
 
 # SLO Implementation
@@ -20,7 +17,6 @@ Framework for defining and implementing Service Level Indicators (SLIs), Service
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Purpose
 
@@ -73,7 +69,6 @@ sum(storage_writes_successful_total)
 sum(storage_writes_total)
 ```
 
-**Reference:** See `references/slo-definitions.md`
 
 ## Setting SLO Targets
 
@@ -143,7 +138,6 @@ error_budget_policy:
     action: Feature freeze, focus on reliability
 ```
 
-**Reference:** See `references/error-budget.md`
 
 ## SLO Implementation
 
@@ -332,18 +326,7 @@ rules:
 9. **Automate SLO reporting**
 10. **Use SLOs for prioritization**
 
-## Reference Files
-
-- `assets/slo-template.md` - SLO definition template
-- `references/slo-definitions.md` - SLO definition patterns
-- `references/error-budget.md` - Error budget calculations
-
 ## Related Skills
 
 - `prometheus-configuration` - For metric collection
 - `grafana-dashboards` - For SLO visualization
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

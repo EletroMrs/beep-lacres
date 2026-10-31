@@ -12,3 +12,4 @@ END $$;
 REVOKE ALL ON FUNCTION public.tt_verify_password(text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.tt_verify_password(text, text) TO service_role;
 COMMIT;
+

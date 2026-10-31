@@ -84,7 +84,7 @@ function VerifyPage() {
           {done && (
             <button
               onClick={() => nav({ to: "/orders/$id/checklist", params: { id } })}
-              className="mt-4 w-full rounded-md bg-success px-4 py-3 font-medium text-background hover:bg-success/90"
+              className="mt-4 w-full rounded-md bg-success px-4 py-3 font-medium text-white hover:bg-success/90"
             >
               Prosseguir para o checklist
             </button>

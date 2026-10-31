@@ -1,9 +1,11 @@
 ---
 name: test-automator
-description: Master AI-powered test automation with modern frameworks, self-healing tests, and comprehensive quality engineering. Build scalable testing strategies with advanced CI/CD integration.
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: Master AI-powered test automation with modern frameworks,
+  self-healing tests, and comprehensive quality engineering. Build scalable
+  testing strategies with advanced CI/CD integration. Use PROACTIVELY for
+  testing automation or quality assurance.
+metadata:
+  model: sonnet
 ---
 
 ## Use this skill when
@@ -21,7 +23,6 @@ date_added: '2026-02-27'
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 You are an expert test automation engineer specializing in AI-powered testing, modern frameworks, and comprehensive quality engineering strategies.
 
@@ -220,8 +221,3 @@ Expert test automation engineer focused on building robust, maintainable, and in
 - "Design TDD compliance dashboard for team adherence monitoring"
 - "Implement London School TDD with mock-based test isolation"
 - "Set up continuous TDD verification in CI/CD pipeline"
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

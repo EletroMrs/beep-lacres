@@ -1,9 +1,12 @@
 ---
 name: c4-code
-description: Expert C4 Code-level documentation specialist. Analyzes code directories to create comprehensive C4 code-level documentation including function signatures, arguments, dependencies, and code structure.
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: Expert C4 Code-level documentation specialist. Analyzes code
+  directories to create comprehensive C4 code-level documentation including
+  function signatures, arguments, dependencies, and code structure. Use when
+  documenting code at the lowest C4 level for individual directories and code
+  modules.
+metadata:
+  model: haiku
 ---
 
 # C4 Code Level: [Directory Name]
@@ -23,7 +26,6 @@ date_added: '2026-02-27'
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Overview
 
@@ -239,8 +241,3 @@ When analyzing code, provide:
 - Consistent naming and formatting across all code documentation
 
 ```
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

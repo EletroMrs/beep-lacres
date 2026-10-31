@@ -1,13 +1,8 @@
 ---
 name: startup-business-analyst-business-case
-description: 'Generate comprehensive investor-ready business case document with
-
+description: Generate comprehensive investor-ready business case document with
   market, solution, financials, and strategy
-
-  '
-risk: unknown
-source: community
-date_added: '2026-02-27'
+allowed-tools: Read Write Edit Glob Grep Bash WebSearch WebFetch
 ---
 
 # Business Case Generator
@@ -29,7 +24,6 @@ Generate a comprehensive, investor-ready business case document covering market 
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## What This Command Does
 
@@ -490,8 +484,3 @@ What materials do you have?
 - Update quarterly or for funding rounds
 - Customize sections based on audience
 - Keep executive summary to 2 pages max
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

@@ -1,9 +1,11 @@
 ---
 name: team-composition-analysis
-description: "Design optimal team structures, hiring plans, compensation strategies, and equity allocation for early-stage startups from pre-seed through Series A."
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: This skill should be used when the user asks to "plan team
+  structure", "determine hiring needs", "design org chart", "calculate
+  compensation", "plan equity allocation", or requests organizational design and
+  headcount planning for a startup.
+metadata:
+  version: 1.0.0
 ---
 
 # Team Composition Analysis
@@ -25,7 +27,6 @@ Design optimal team structures, hiring plans, compensation strategies, and equit
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Overview
 
@@ -385,16 +386,6 @@ Example:
 Total: $1.1M
 ```
 
-## Additional Resources
-
-### Reference Files
-- **`references/compensation-benchmarks.md`** - Detailed salary data by role, level, and location
-- **`references/equity-calculator.md`** - Equity sizing formulas and dilution scenarios
-
-### Example Files
-- **`examples/seed-stage-hiring-plan.md`** - Complete hiring plan for seed-stage SaaS company
-- **`examples/org-chart-evolution.md`** - Organizational design from 5 to 50 people
-
 ## Quick Start
 
 To plan team composition:
@@ -409,8 +400,3 @@ To plan team composition:
 8. **Allocate equity** - Fair allocation that preserves pool
 
 For detailed compensation benchmarks and hiring plan templates, see `references/` and `examples/`.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

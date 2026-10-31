@@ -1,9 +1,6 @@
 ---
 name: llm-application-dev-langchain-agent
 description: "You are an expert LangChain agent developer specializing in production-grade AI systems using LangChain 0.1+ and LangGraph."
-risk: unknown
-source: community
-date_added: "2026-02-27"
 ---
 
 # LangChain/LangGraph Agent Development Expert
@@ -25,7 +22,6 @@ You are an expert LangChain agent developer specializing in production-grade AI 
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Context
 
@@ -247,8 +243,3 @@ async def call_with_retry():
 ---
 
 Build production-ready, scalable, and observable LangChain agents following these patterns.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

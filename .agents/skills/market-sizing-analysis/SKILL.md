@@ -1,9 +1,11 @@
 ---
 name: market-sizing-analysis
-description: "Comprehensive market sizing methodologies for calculating Total Addressable Market (TAM), Serviceable Available Market (SAM), and Serviceable Obtainable Market (SOM) for startup opportunities."
-risk: safe
-source: community
-date_added: '2026-02-27'
+description: This skill should be used when the user asks to "calculate TAM",
+  "determine SAM", "estimate SOM", "size the market", "calculate market
+  opportunity", "what's the total addressable market", or requests market sizing
+  analysis for a startup or business opportunity.
+metadata:
+  version: 1.0.0
 ---
 
 # Market Sizing Analysis
@@ -25,7 +27,6 @@ Comprehensive market sizing methodologies for calculating Total Addressable Mark
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Overview
 
@@ -393,16 +394,12 @@ TAM = Total Target Companies × Average Deal Size × Deals per Year
 ### Reference Files
 
 For detailed methodologies and frameworks:
-- **`references/methodology-deep-dive.md`** - Comprehensive guide to each methodology with step-by-step worksheets
 - **`references/data-sources.md`** - Curated list of market research sources, databases, and tools
-- **`references/industry-templates.md`** - Specific templates for SaaS, marketplace, consumer, B2B, and fintech markets
 
 ### Example Files
 
 Working examples with complete calculations:
 - **`examples/saas-market-sizing.md`** - Complete TAM/SAM/SOM for a B2B SaaS product
-- **`examples/marketplace-sizing.md`** - Marketplace platform market opportunity calculation
-- **`examples/value-theory-example.md`** - Value-based market sizing for disruptive innovation
 
 Use these examples as templates for your own market sizing analysis. Each includes real numbers, data sources, and assumptions documented clearly.
 
@@ -421,8 +418,3 @@ To perform market sizing analysis:
 9. **Present** - Structure for audience (investors, strategy, operations)
 
 For detailed step-by-step guidance on each methodology, reference the files in `references/` directory. For complete worked examples, see `examples/` directory.
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

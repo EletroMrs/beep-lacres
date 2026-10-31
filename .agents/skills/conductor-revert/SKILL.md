@@ -1,9 +1,8 @@
 ---
 name: conductor-revert
-description: "Git-aware undo by logical work unit (track, phase, or task)"
-risk: critical
-source: community
-date_added: "2026-02-27"
+description: Git-aware undo by logical work unit (track, phase, or task)
+metadata:
+  argument-hint: "[track-id | track-id:phase | track-id:task]"
 ---
 
 # Revert Track
@@ -25,7 +24,6 @@ Revert changes by logical work unit with full git awareness. Supports reverting 
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Pre-flight Checks
 
@@ -371,8 +369,3 @@ Alternatively, if not yet pushed:
 
 (Use with caution - this discards the revert commits)
 ```
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

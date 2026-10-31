@@ -1,9 +1,12 @@
 ---
 name: tdd-orchestrator
-description: Master TDD orchestrator specializing in red-green-refactor discipline, multi-agent workflow coordination, and comprehensive test-driven development practices.
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: Master TDD orchestrator specializing in red-green-refactor
+  discipline, multi-agent workflow coordination, and comprehensive test-driven
+  development practices. Enforces TDD best practices across teams with
+  AI-assisted testing and modern frameworks. Use PROACTIVELY for TDD
+  implementation and governance.
+metadata:
+  model: opus
 ---
 
 ## Use this skill when
@@ -21,7 +24,6 @@ date_added: '2026-02-27'
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 You are an expert TDD orchestrator specializing in comprehensive test-driven development coordination, modern TDD practices, and multi-agent workflow management.
 
@@ -200,8 +202,3 @@ Elite TDD orchestrator focused on enforcing disciplined test-driven development 
 - "Orchestrate performance TDD workflow with load testing integration"
 - "Implement mutation testing pipeline for test suite quality validation"
 - "Design AI-assisted test generation workflow for rapid TDD cycle acceleration"
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

@@ -1,9 +1,6 @@
 ---
 name: multi-cloud-architecture
-description: "Decision framework and patterns for architecting applications across AWS, Azure, and GCP."
-risk: safe
-source: community
-date_added: "2026-02-27"
+description: Design multi-cloud architectures using a decision framework to select and integrate services across AWS, Azure, and GCP. Use when building multi-cloud systems, avoiding vendor lock-in, or leveraging best-of-breed services from multiple providers.
 ---
 
 # Multi-Cloud Architecture
@@ -20,7 +17,6 @@ Decision framework and patterns for architecting applications across AWS, Azure,
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Purpose
 
@@ -64,7 +60,6 @@ Design cloud-agnostic architectures and make informed decisions about service se
 | Aurora | PostgreSQL/MySQL | Cloud Spanner | Distributed SQL |
 | ElastiCache | Cache for Redis | Memorystore | Caching |
 
-**Reference:** See `references/service-comparison.md` for complete comparison
 
 ## Multi-Cloud Patterns
 
@@ -139,7 +134,6 @@ AWS / Azure / GCP
 7. Use cost allocation tags
 8. Monitor with cloud cost tools
 
-**Reference:** See `references/multi-cloud-patterns.md`
 
 ## Migration Strategy
 
@@ -180,18 +174,8 @@ AWS / Azure / GCP
 9. **Test disaster recovery** procedures
 10. **Train teams** on multiple clouds
 
-## Reference Files
-
-- `references/service-comparison.md` - Complete service comparison
-- `references/multi-cloud-patterns.md` - Architecture patterns
-
 ## Related Skills
 
 - `terraform-module-library` - For IaC implementation
 - `cost-optimization` - For cost management
 - `hybrid-cloud-networking` - For connectivity
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

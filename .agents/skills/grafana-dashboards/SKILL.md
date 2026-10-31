@@ -1,9 +1,6 @@
 ---
 name: grafana-dashboards
-description: "Create and manage production-ready Grafana dashboards for comprehensive system observability."
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: Create and manage production Grafana dashboards for real-time visualization of system and application metrics. Use when building monitoring dashboards, visualizing metrics, or creating operational observability interfaces.
 ---
 
 # Grafana Dashboards
@@ -20,7 +17,6 @@ Create and manage production-ready Grafana dashboards for comprehensive system o
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Purpose
 
@@ -117,7 +113,6 @@ Design effective Grafana dashboards for monitoring applications, infrastructure,
 }
 ```
 
-**Reference:** See `assets/api-dashboard.json`
 
 ## Panel Types
 
@@ -306,7 +301,6 @@ providers:
 - Pod count by namespace
 - Node status
 
-**Reference:** See `assets/infrastructure-dashboard.json`
 
 ### Database Dashboard
 
@@ -319,7 +313,6 @@ providers:
 - Replication lag
 - Slow queries
 
-**Reference:** See `assets/database-dashboard.json`
 
 ### Application Dashboard
 
@@ -371,19 +364,7 @@ resource "grafana_folder" "monitoring" {
   notify: restart grafana
 ```
 
-## Reference Files
-
-- `assets/api-dashboard.json` - API monitoring dashboard
-- `assets/infrastructure-dashboard.json` - Infrastructure dashboard
-- `assets/database-dashboard.json` - Database monitoring dashboard
-- `references/dashboard-design.md` - Dashboard design guide
-
 ## Related Skills
 
 - `prometheus-configuration` - For metric collection
 - `slo-implementation` - For SLO dashboards
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

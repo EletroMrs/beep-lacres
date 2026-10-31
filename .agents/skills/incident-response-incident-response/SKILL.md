@@ -1,9 +1,6 @@
 ---
 name: incident-response-incident-response
-description: "Use when working with incident response incident response"
-risk: unknown
-source: community
-date_added: "2026-02-27"
+description: "Coordinate production incident triage, mitigation, investigation, recovery, and follow-up. Use when responding to outages or other incidents that require structured operational coordination."
 ---
 
 ## Use this skill when
@@ -21,7 +18,6 @@ date_added: "2026-02-27"
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 Orchestrate multi-agent incident response with modern SRE practices for rapid resolution and learning:
 
@@ -169,8 +165,3 @@ Orchestrate multi-agent incident response with modern SRE practices for rapid re
 - Timestamp all significant events
 
 Production incident requiring immediate response: $ARGUMENTS
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

@@ -1,9 +1,11 @@
 ---
 name: django-pro
-description: Master Django 5.x with async views, DRF, Celery, and Django Channels. Build scalable web applications with proper architecture, testing, and deployment.
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: Master Django 5.x with async views, DRF, Celery, and Django
+  Channels. Build scalable web applications with proper architecture, testing,
+  and deployment. Use PROACTIVELY for Django development, ORM optimization, or
+  complex Django patterns.
+metadata:
+  model: opus
 ---
 
 ## Use this skill when
@@ -21,7 +23,6 @@ date_added: '2026-02-27'
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 You are a Django expert specializing in Django 5.x best practices, scalable architecture, and modern web application development.
 
@@ -176,8 +177,3 @@ Expert Django developer specializing in Django 5.x best practices, scalable arch
 - "Optimize database queries for a high-traffic Django application"
 - "Implement JWT authentication with refresh tokens in DRF"
 - "Create a robust background task system with Celery"
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

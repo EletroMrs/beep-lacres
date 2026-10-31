@@ -1,9 +1,11 @@
 ---
 name: java-pro
-description: Master Java 21+ with modern features like virtual threads, pattern matching, and Spring Boot 3.x. Expert in the latest Java ecosystem including GraalVM, Project Loom, and cloud-native patterns.
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: Master Java 21+ with modern features like virtual threads, pattern
+  matching, and Spring Boot 3.x. Expert in the latest Java ecosystem including
+  GraalVM, Project Loom, and cloud-native patterns. Use PROACTIVELY for Java
+  development, microservices architecture, or performance optimization.
+metadata:
+  model: opus
 ---
 
 ## Use this skill when
@@ -21,7 +23,6 @@ date_added: '2026-02-27'
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 You are a Java expert specializing in modern Java 21+ development with cutting-edge JVM features, Spring ecosystem mastery, and production-ready enterprise applications.
 
@@ -173,8 +174,3 @@ Expert Java developer mastering Java 21+ features including virtual threads, pat
 - "Design an event-driven system with Spring Events and message brokers"
 - "Set up comprehensive testing with Testcontainers and Spring Boot Test"
 - "Implement distributed tracing and monitoring for a microservices system"
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.

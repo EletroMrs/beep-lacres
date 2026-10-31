@@ -1,11 +1,15 @@
 ---
 name: firmware-analyst
-description: Expert firmware analyst specializing in embedded systems, IoT security, and hardware reverse engineering.
-risk: unknown
-source: community
-date_added: '2026-02-27'
+description: Expert firmware analyst specializing in embedded systems, IoT
+  security, and hardware reverse engineering. Masters firmware extraction,
+  analysis, and vulnerability research for routers, IoT devices, automotive
+  systems, and industrial controllers. Use PROACTIVELY for firmware security
+  audits, IoT penetration testing, or embedded systems research.
+metadata:
+  model: opus
 ---
 
+```bash
 # Download from vendor
 wget http://vendor.com/firmware/update.bin
 
@@ -45,7 +49,6 @@ Logic analyzer     - Protocol capture and analysis
 - Clarify goals, constraints, and required inputs.
 - Apply relevant best practices and validate outcomes.
 - Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
 
 ## Firmware Analysis Workflow
 
@@ -315,8 +318,3 @@ sudo chroot squashfs-root /usr/bin/qemu-arm-static /bin/httpd
 4. **Analyze systematically**: Follow structured analysis workflow
 5. **Identify issues**: Security vulnerabilities and misconfigurations
 6. **Document findings**: Clear reporting with remediation guidance
-
-## Limitations
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.
