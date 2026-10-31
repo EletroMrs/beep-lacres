@@ -16,7 +16,7 @@ import {
   unblock,
   saveHygieneDate,
 } from "@/services/api";
-import { PROFILE_LABELS } from "@/config/status";
+import { ACTIVE_PROFILE_ENTRIES, PROFILE_LABELS, sortUsersByLevel } from "@/config/status";
 import { useProfile, useActor } from "@/context/ProfileContext";
 import type { User, MasterData, Order, Profile } from "@/types/domain";
 export const Route = createFileRoute("/admin")({
@@ -71,6 +71,23 @@ function AdminPage() {
     }
   }, [profile]);
   useEffect(() => {
+    try {
+      const requestedTab = sessionStorage.getItem("lacres.admin.tab");
+      if (requestedTab) {
+        setTab(requestedTab);
+        sessionStorage.removeItem("lacres.admin.tab");
+      }
+      const requestedCategory = sessionStorage.getItem("lacres.admin.category");
+      if (
+        requestedCategory &&
+        ["transportadora", "destino", "tanque", "produto"].includes(requestedCategory)
+      ) {
+        setCategory(requestedCategory as MasterData["category"]);
+        sessionStorage.removeItem("lacres.admin.category");
+      }
+    } catch {
+      // ignore storage errors
+    }
     void refresh();
   }, [refresh]);
   const activeTab = tab;
@@ -139,7 +156,7 @@ function AdminPage() {
         </div>
         <div className="stat-card">
           <SlidersHorizontal className="stat-icon" size={36} />
-          <p className="text-xs text-muted-foreground">Base operacional</p>
+          <p className="text-xs text-muted-foreground">Base de Dados</p>
           <div className="stat-value">{masters.filter((m) => m.active).length}</div>
           <p className="text-[11px] text-muted-foreground">cadastros disponíveis</p>
         </div>
@@ -176,7 +193,7 @@ function AdminPage() {
             className="tab-button"
             onClick={() => setTab("base")}
           >
-            Base operacional
+            Base de Dados
           </button>
           {profile === "admin" && (
             <button
@@ -228,10 +245,12 @@ function AdminPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users
-                    .filter((u) => matches(u.name + " " + u.username))
-                    .map((u) => (
-                      <tr key={u.id}>
+                  {sortUsersByLevel(
+                    users.filter(
+                      (u) => u.profile !== "consulta" && matches(u.name + " " + u.username),
+                    ),
+                  ).map((u) => (
+                    <tr key={u.id}>
                         <td>
                           <div className="flex items-center gap-3">
                             <span className="user-avatar">{u.name.slice(0, 2).toUpperCase()}</span>
@@ -365,7 +384,30 @@ function AdminPage() {
                 void save(() =>
                   userForm.id ? updateUser(userForm as User) : createUser(userForm),
                 );
-              if (masterForm) void save(() => saveMasterData(masterForm));
+              if (masterForm)
+                void save(async () => {
+                  const trimmedName = (masterForm.name || "").trim();
+                  const trimmedCode = (masterForm.code || "").trim();
+                  const duplicate = masters.find(
+                    (m) =>
+                      m.category === masterForm.category &&
+                      m.id !== masterForm.id &&
+                      (m.name.trim().toLocaleLowerCase() === trimmedName.toLocaleLowerCase() ||
+                        (trimmedCode &&
+                          (m.code || "").trim().toLocaleLowerCase() ===
+                            trimmedCode.toLocaleLowerCase())),
+                  );
+                  if (duplicate) {
+                    throw new Error(
+                      `Já existe um cadastro em ${CATEGORIES[masterForm.category as MasterData["category"]]} com este nome ou código (${duplicate.name}).`,
+                    );
+                  }
+                  return saveMasterData({
+                    ...masterForm,
+                    name: trimmedName,
+                    code: trimmedCode,
+                  });
+                });
               if (unlock)
                 void save(async () => {
                   if (unlock.blockType === "hygiene_expired") {
@@ -389,7 +431,7 @@ function AdminPage() {
                     ? "Editar usuário"
                     : "Novo usuário"
                   : masterForm
-                    ? "Cadastro operacional"
+                    ? "Cadastro — Base de Dados"
                     : "Desbloquear ordem"}
               </h2>
               <button
@@ -454,7 +496,7 @@ function AdminPage() {
                       setUserForm({ ...userForm, profile: e.target.value as Profile })
                     }
                   >
-                    {Object.entries(PROFILE_LABELS).map(([v, l]) => (
+                    {ACTIVE_PROFILE_ENTRIES.map(([v, l]) => (
                       <option key={v} value={v}>
                         {l}
                       </option>
@@ -480,23 +522,81 @@ function AdminPage() {
             )}
             {masterForm && (
               <div className="mt-6 space-y-4">
-                <label className="field-label">
-                  Nome
-                  <input
-                    required
-                    className="form-input mt-2"
-                    value={masterForm.name || ""}
-                    onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
-                  />
-                </label>
-                <label className="field-label">
-                  Código (opcional)
-                  <input
-                    className="form-input mt-2"
-                    value={masterForm.code || ""}
-                    onChange={(e) => setMasterForm({ ...masterForm, code: e.target.value })}
-                  />
-                </label>
+                {!masterForm.id && (
+                  <label className="field-label">
+                    Tipo de cadastro
+                    <select
+                      className="form-input mt-2"
+                      value={masterForm.category || category}
+                      onChange={(e) => {
+                        const nextCat = e.target.value as MasterData["category"];
+                        setCategory(nextCat);
+                        setMasterForm({ ...masterForm, category: nextCat });
+                      }}
+                    >
+                      {Object.entries(CATEGORIES).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {masterForm.category === "produto" ? (
+                  <>
+                    <label className="field-label">
+                      Código do Material / Produto
+                      <input
+                        required
+                        className="form-input mt-2"
+                        placeholder="Ex: 640C565"
+                        value={masterForm.code || ""}
+                        onChange={(e) => setMasterForm({ ...masterForm, code: e.target.value })}
+                      />
+                    </label>
+                    <label className="field-label">
+                      Descrição do Produto
+                      <input
+                        required
+                        className="form-input mt-2"
+                        placeholder="Ex: AQUALURE 500"
+                        value={masterForm.name || ""}
+                        onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label className="field-label">
+                      {masterForm.category === "tanque"
+                        ? "Número / Identificação do Tanque (TQ)"
+                        : masterForm.category === "destino"
+                          ? "Nome do Destino (Cidade/UF)"
+                          : "Nome da Transportadora"}
+                      <input
+                        required
+                        className="form-input mt-2"
+                        placeholder={
+                          masterForm.category === "tanque"
+                            ? "Ex: 1202"
+                            : masterForm.category === "destino"
+                              ? "Ex: Jacareí/SP"
+                              : "Ex: Cerviflan"
+                        }
+                        value={masterForm.name || ""}
+                        onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
+                      />
+                    </label>
+                    <label className="field-label">
+                      Código / Sigla (opcional)
+                      <input
+                        className="form-input mt-2"
+                        value={masterForm.code || ""}
+                        onChange={(e) => setMasterForm({ ...masterForm, code: e.target.value })}
+                      />
+                    </label>
+                  </>
+                )}
                 {masterForm.id && (
                   <label className="flex gap-2 text-sm">
                     <input

@@ -52,13 +52,45 @@ export const STATUS_FLOW: OrderStatus[] = [
   "finalizado",
 ];
 
+/**
+ * Ordem hierárquica oficial de níveis de acesso:
+ * 1. Administrador / Supervisor
+ * 2. Liderança
+ * 3. Operador
+ * 4. Portaria
+ */
+export const PROFILE_ORDER: Profile[] = ["admin", "lideranca", "operador", "portaria"];
+
+export const PROFILE_RANK: Record<Profile, number> = {
+  admin: 0,
+  lideranca: 1,
+  operador: 2,
+  portaria: 3,
+  consulta: 4,
+};
+
 export const PROFILE_LABELS: Record<Profile, string> = {
-  portaria: "Portaria",
-  operador: "Operador",
-  lideranca: "Liderança",
   admin: "Administrador / Supervisor",
+  lideranca: "Liderança",
+  operador: "Operador",
+  portaria: "Portaria",
   consulta: "Consulta / Auditoria",
 };
+
+export const ACTIVE_PROFILE_ENTRIES: [Profile, string][] = [
+  ["admin", "Administrador / Supervisor"],
+  ["lideranca", "Liderança"],
+  ["operador", "Operador"],
+  ["portaria", "Portaria"],
+];
+
+export function sortUsersByLevel<T extends { profile: Profile; id?: string }>(list: T[]): T[] {
+  return [...list].sort((a, b) => {
+    const rankDiff = (PROFILE_RANK[a.profile] ?? 99) - (PROFILE_RANK[b.profile] ?? 99);
+    if (rankDiff !== 0) return rankDiff;
+    return 0;
+  });
+}
 
 export const DEFAULT_CHECKLIST = [
   { id: "1", label: "Verificação da placa de inspeção" },

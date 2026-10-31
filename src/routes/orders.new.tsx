@@ -1,10 +1,9 @@
-import { useRef } from "react";
-import { X } from "lucide-react";
+import { useRef, useEffect, useState, useMemo } from "react";
+import { X, SlidersHorizontal, AlertCircle, ArrowUpRight } from "lucide-react";
 import { OperationsDashboard } from "@/components/OperationsDashboard";
 import { DateInput } from "@/components/DateInput";
 import { todayISO } from "@/lib/dates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import type { MasterData } from "@/types/domain";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,12 +21,18 @@ export const Route = createFileRoute("/orders/new")({
 const schema = z.object({
   data: z.string().min(1, "Informe a data"),
   placa: z.string().trim().min(6, "Placa inválida").max(10),
-  destino: z.string().trim().min(2),
-  transportadora: z.string().trim().min(2),
-  tanque: z.string().trim().min(1),
-  produtoCodigo: z.string().trim().min(1),
-  produtoDescricao: z.string().trim().min(1),
-  lote: z.string().trim().min(1),
+  destino: z.string().trim().min(1, "Selecione um destino cadastrado na Base de Dados"),
+  transportadora: z
+    .string()
+    .trim()
+    .min(1, "Selecione uma transportadora cadastrada na Base de Dados"),
+  tanque: z.string().trim().min(1, "Selecione um tanque cadastrado na Base de Dados"),
+  produtoCodigo: z
+    .string()
+    .trim()
+    .min(1, "Selecione um código de material cadastrado na Base de Dados"),
+  produtoDescricao: z.string().trim().min(1, "Selecione um produto cadastrado na Base de Dados"),
+  lote: z.string().trim().min(1, "Informe o lote"),
   volumeProgramado: z.coerce.number().positive("Volume deve ser > 0"),
   observacoes: z.string().optional(),
 });
@@ -62,22 +67,89 @@ function NewOrder() {
   }, []);
   const actor = useActor();
   const [catalog, setCatalog] = useState<MasterData[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
+
   useEffect(() => {
     listMasterData()
       .then(setCatalog)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingCatalog(false));
   }, []);
+
   const {
     register,
     control,
+    setValue,
+    watch,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<Form>({
     resolver: zodResolver(schema),
-    defaultValues: { data: todayISO() },
+    defaultValues: {
+      data: todayISO(),
+      destino: "",
+      transportadora: "",
+      tanque: "",
+      produtoCodigo: "",
+      produtoDescricao: "",
+    },
   });
 
+  const activeCatalog = useMemo(() => catalog.filter((m) => m.active), [catalog]);
+  const destinos = useMemo(
+    () => activeCatalog.filter((m) => m.category === "destino"),
+    [activeCatalog],
+  );
+  const transportadoras = useMemo(
+    () => activeCatalog.filter((m) => m.category === "transportadora"),
+    [activeCatalog],
+  );
+  const tanques = useMemo(
+    () => activeCatalog.filter((m) => m.category === "tanque"),
+    [activeCatalog],
+  );
+  const produtos = useMemo(
+    () => activeCatalog.filter((m) => m.category === "produto"),
+    [activeCatalog],
+  );
+
+  const missingCategories = useMemo(() => {
+    const missing: string[] = [];
+    if (destinos.length === 0) missing.push("Destinos");
+    if (transportadoras.length === 0) missing.push("Transportadoras");
+    if (tanques.length === 0) missing.push("Tanques");
+    if (produtos.length === 0) missing.push("Produtos");
+    return missing;
+  }, [destinos.length, transportadoras.length, tanques.length, produtos.length]);
+
+  const selectedProductCode = watch("produtoCodigo");
+
+  function goToAdminBase(category?: MasterData["category"]) {
+    try {
+      sessionStorage.setItem("lacres.admin.tab", "base");
+      if (category) sessionStorage.setItem("lacres.admin.category", category);
+    } catch {
+      // ignore storage errors
+    }
+    nav({ to: "/admin" });
+  }
+
   async function onSubmit(v: Form) {
+    // Double-check against active catalog to prevent any unregistered values
+    const validDestino = destinos.some((m) => m.name === v.destino);
+    const validTransportadora = transportadoras.some((m) => m.name === v.transportadora);
+    const validTanque = tanques.some((m) => (m.code || m.name) === v.tanque || m.name === v.tanque);
+    const validProduto = produtos.some(
+      (m) => (m.code || m.name) === v.produtoCodigo || m.name === v.produtoCodigo,
+    );
+
+    if (!validDestino || !validTransportadora || !validTanque || !validProduto) {
+      toast.error(
+        "Destino, Transportadora, Tanque e Produto devem estar previamente cadastrados na Base de Dados.",
+      );
+      return;
+    }
+
     try {
       const order = await createOrder({ ...v, placa: v.placa.toUpperCase() }, actor);
       toast.success(`Ordem ${order.code} criada`);
@@ -111,7 +183,8 @@ function NewOrder() {
             <span className="eyebrow">PREPARAÇÃO DO CARREGAMENTO</span>
             <h1 id="new-order-title">Cadastrar Nova Ordem de Produção</h1>
             <p className="page-description">
-              Preencha os dados da ordem para iniciar o cadastro dos lacres.
+              Selecione Destino, Transportadora, Tanque e Produto cadastrados na Base de Dados para
+              evitar redundâncias.
             </p>
           </div>
           <button
@@ -123,17 +196,39 @@ function NewOrder() {
             <X size={19} />
           </button>
         </div>
-        {(["destino", "transportadora", "tanque", "produto"] as const).map((category) => (
-          <datalist key={category} id={`catalog-${category}`}>
-            {catalog
-              .filter((m) => m.active && m.category === category)
-              .map((m) => (
-                <option key={m.id} value={category === "produto" ? m.code || m.name : m.name}>
-                  {m.name}
-                </option>
-              ))}
-          </datalist>
-        ))}
+
+        {/* Aviso e Atalho para Base de Dados (Cadastros) */}
+        <div className="mx-7 mt-4 rounded-xl border border-panel-border bg-panel-elev/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs">
+            {missingCategories.length > 0 ? (
+              <AlertCircle size={16} className="text-warn shrink-0 mt-0.5" />
+            ) : (
+              <SlidersHorizontal size={16} className="text-brand shrink-0 mt-0.5" />
+            )}
+            <div>
+              <strong className="text-foreground block">
+                {missingCategories.length > 0
+                  ? `Faltam itens cadastrados na Base de Dados: ${missingCategories.join(", ")}`
+                  : "Campos vinculados à Base de Dados (sem digitação livre)"}
+              </strong>
+              <span className="text-muted-foreground">
+                Caso não encontre um Destino, Transportadora, Tanque ou Material, cadastre-o
+                primeiro em Cadastros → Base de Dados.
+              </span>
+            </div>
+          </div>
+          {actor.profile === "admin" && (
+            <button
+              type="button"
+              onClick={() => goToAdminBase()}
+              className="secondary-button !py-1.5 !px-3 text-xs shrink-0"
+            >
+              <span>Ir para Cadastros</span>
+              <ArrowUpRight size={13} />
+            </button>
+          )}
+        </div>
+
         <form onSubmit={handleSubmit(onSubmit)} className="new-order-form">
           <Field label="Data" error={errors.data?.message}>
             <Controller
@@ -142,36 +237,102 @@ function NewOrder() {
               render={({ field }) => <DateInput {...field} required className={inputCls} />}
             />
           </Field>
+
           <Field label="Placa da carreta" error={errors.placa?.message}>
             <input {...register("placa")} className={inputCls} placeholder="ABC1D23" />
           </Field>
+
           <Field label="Destino" error={errors.destino?.message}>
-            <input
-              list="catalog-destino"
-              {...register("destino")}
-              className={inputCls}
-              placeholder="Curitiba/PR"
-            />
+            <select {...register("destino")} className={inputCls} disabled={loadingCatalog}>
+              <option value="">
+                {destinos.length === 0
+                  ? "Nenhum destino cadastrado — cadastre em Cadastros"
+                  : "Selecione o destino…"}
+              </option>
+              {destinos.map((m) => (
+                <option key={m.id} value={m.name}>
+                  {m.name}
+                  {m.code ? ` (${m.code})` : ""}
+                </option>
+              ))}
+            </select>
           </Field>
+
           <Field label="Transportadora" error={errors.transportadora?.message}>
-            <input
-              list="catalog-transportadora"
-              {...register("transportadora")}
+            <select {...register("transportadora")} className={inputCls} disabled={loadingCatalog}>
+              <option value="">
+                {transportadoras.length === 0
+                  ? "Nenhuma transportadora cadastrada — cadastre em Cadastros"
+                  : "Selecione a transportadora…"}
+              </option>
+              {transportadoras.map((m) => (
+                <option key={m.id} value={m.name}>
+                  {m.name}
+                  {m.code ? ` (${m.code})` : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Tanque de origem (TQ)" error={errors.tanque?.message}>
+            <select {...register("tanque")} className={inputCls} disabled={loadingCatalog}>
+              <option value="">
+                {tanques.length === 0
+                  ? "Nenhum tanque cadastrado — cadastre em Cadastros"
+                  : "Selecione o tanque (TQ)…"}
+              </option>
+              {tanques.map((m) => {
+                const tankValue = m.code || m.name;
+                return (
+                  <option key={m.id} value={tankValue}>
+                    {m.code && m.code !== m.name ? `${m.code} — ${m.name}` : m.name}
+                  </option>
+                );
+              })}
+            </select>
+          </Field>
+
+          <Field label="Código do material / produto" error={errors.produtoCodigo?.message}>
+            <select
               className={inputCls}
+              disabled={loadingCatalog}
+              value={selectedProductCode}
+              onChange={(e) => {
+                const val = e.target.value;
+                setValue("produtoCodigo", val, { shouldValidate: true });
+                const found = produtos.find((p) => (p.code || p.name) === val);
+                setValue("produtoDescricao", found ? found.name : "", { shouldValidate: true });
+              }}
+            >
+              <option value="">
+                {produtos.length === 0
+                  ? "Nenhum produto cadastrado — cadastre em Cadastros"
+                  : "Selecione o material…"}
+              </option>
+              {produtos.map((m) => {
+                const prodVal = m.code || m.name;
+                return (
+                  <option key={m.id} value={prodVal}>
+                    {m.code ? `${m.code} — ${m.name}` : m.name}
+                  </option>
+                );
+              })}
+            </select>
+          </Field>
+
+          <Field label="Descrição do produto (automático)" error={errors.produtoDescricao?.message}>
+            <input
+              {...register("produtoDescricao")}
+              readOnly
+              className={`${inputCls} bg-panel-elev/60 cursor-not-allowed`}
+              placeholder="Preenchido automaticamente ao selecionar o código do material"
             />
           </Field>
-          <Field label="Tanque de origem" error={errors.tanque?.message}>
-            <input list="catalog-tanque" {...register("tanque")} className={inputCls} />
-          </Field>
-          <Field label="Código do produto" error={errors.produtoCodigo?.message}>
-            <input list="catalog-produto" {...register("produtoCodigo")} className={inputCls} />
-          </Field>
-          <Field label="Descrição do produto" error={errors.produtoDescricao?.message}>
-            <input {...register("produtoDescricao")} className={inputCls} />
-          </Field>
+
           <Field label="Lote" error={errors.lote?.message}>
-            <input {...register("lote")} className={inputCls} />
+            <input {...register("lote")} className={inputCls} placeholder="Ex: B12345674" />
           </Field>
+
           <Field label="Volume programado (L)" error={errors.volumeProgramado?.message}>
             <Controller
               name="volumeProgramado"
@@ -181,6 +342,7 @@ function NewOrder() {
               )}
             />
           </Field>
+
           <Field label="Observações">
             <textarea rows={2} {...register("observacoes")} className={inputCls} />
           </Field>
@@ -188,7 +350,7 @@ function NewOrder() {
           <div className="md:col-span-2 flex justify-end gap-2 mt-2">
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || missingCategories.length > 0}
               className="w-full md:w-auto rounded-md bg-brand px-6 py-3 md:py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50 transition active:scale-[0.98]"
             >
               Criar ordem e cadastrar lacres

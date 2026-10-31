@@ -38,15 +38,28 @@ async function masterValid(c: any, id: string) {
     return false;
   }
 }
+const roleRank: Record<string, number> = {
+  admin: 0,
+  lideranca: 1,
+  operador: 2,
+  portaria: 3,
+  consulta: 4,
+};
+const sortByLevel = <T extends { role?: string; profile?: string }>(list: T[]) =>
+  [...list].sort(
+    (a, b) =>
+      (roleRank[a.role || a.profile || ""] ?? 99) - (roleRank[b.role || b.profile || ""] ?? 99),
+  );
 app.get("/users/available", async (c) => {
   const { data, error } = await c
     .get("supabase")
     .from("users")
     .select("id,name,username,role,active")
     .eq("active", 1)
-    .order("name");
+    .neq("role", "consulta")
+    .order("created_at");
   if (error) throw error;
-  return c.json({ success: true, data: data.map(publicUser) });
+  return c.json({ success: true, data: sortByLevel(data).map(publicUser) });
 });
 app.post("/auth/login", async (c) => {
   const { username, password } = await c.req.json();
@@ -110,7 +123,7 @@ app.use("/*", async (c, next) => {
   if (
     c.req.method !== "GET" &&
     !c.req.path.includes("/auth/") &&
-    actor.role === "admin" &&
+    ["admin", "lideranca"].includes(actor.role) &&
     /\/unblock$/.test(c.req.path) &&
     !(await masterValid(c, actor.id))
   )
@@ -131,9 +144,12 @@ app.post("/auth/activity", (c) => c.json({ success: true }));
 app.post("/auth/unlock", async (c) => {
   const { pin } = await c.req.json();
   const actor = c.get("actor");
-  if (actor.role !== "admin")
+  if (!["admin", "lideranca"].includes(actor.role))
     return c.json(
-      { success: false, error: "Somente administrador/supervisor pode desbloquear ordens." },
+      {
+        success: false,
+        error: "Somente liderança ou administrador/supervisor pode desbloquear ordens.",
+      },
       403,
     );
   const { data: valid, error } = await c
@@ -152,9 +168,14 @@ app.post("/auth/unlock", async (c) => {
 app.get("/users", async (c) => {
   if (c.get("actor").role !== "admin")
     return c.json({ success: false, error: "Acesso exclusivo do administrador." }, 403);
-  const { data, error } = await c.get("supabase").from("users").select("*").order("name");
+  const { data, error } = await c
+    .get("supabase")
+    .from("users")
+    .select("*")
+    .neq("role", "consulta")
+    .order("created_at");
   if (error) throw error;
-  return c.json({ success: true, data: data.map(publicUser) });
+  return c.json({ success: true, data: sortByLevel(data).map(publicUser) });
 });
 async function saveUser(c: any) {
   if (c.get("actor").role !== "admin")
@@ -188,15 +209,32 @@ app.post("/master-data", async (c) => {
       403,
     );
   const b = await c.req.json();
-  if (
-    !["transportadora", "destino", "tanque", "produto"].includes(b.category) ||
-    !String(b.name || "").trim()
-  )
+  const trimmedName = String(b.name || "").trim();
+  const trimmedCode = String(b.code || "").trim();
+  if (!["transportadora", "destino", "tanque", "produto"].includes(b.category) || !trimmedName)
     return c.json({ success: false, error: "Informe tipo e nome do cadastro." }, 400);
+  const { data: existing } = await c
+    .get("supabase")
+    .from("master_data")
+    .select("id,name,code")
+    .eq("category", b.category);
+  const duplicate = (existing || []).find(
+    (m: any) =>
+      String(m.name || "").trim().toLowerCase() === trimmedName.toLowerCase() ||
+      (trimmedCode && String(m.code || "").trim().toLowerCase() === trimmedCode.toLowerCase()),
+  );
+  if (duplicate)
+    return c.json(
+      {
+        success: false,
+        error: `Este item já está cadastrado na Base de Dados (${duplicate.name}).`,
+      },
+      400,
+    );
   const { data, error } = await c
     .get("supabase")
     .from("master_data")
-    .insert({ category: b.category, name: b.name.trim(), code: b.code || null })
+    .insert({ category: b.category, name: trimmedName, code: trimmedCode || null })
     .select()
     .single();
   if (error) throw error;
@@ -303,14 +341,39 @@ function redact(order: any, role: string) {
   if (role === "guest")
     return {
       ...order,
-      driver: undefined,
-      release: undefined,
-      checklist: { responses: [] },
-      expectedSeals: order.expectedSeals.map((s: any) => ({ position: s.position, code: "" })),
-      verifiedSeals: order.verifiedSeals.map(() => ({ code: "" })),
-      appliedSeals: order.appliedSeals.map((s: any) => ({ position: s.position, code: "" })),
-      gateChecks: [],
-      createdBy: "",
+      driver: order.driver
+        ? {
+            name: order.driver.name,
+            document: "",
+            recordedAt: order.driver.recordedAt,
+            recordedBy: order.driver.recordedBy,
+          }
+        : undefined,
+      expectedSeals: order.expectedSeals.map((s: any) => ({
+        position: s.position,
+        code: "",
+        createdAt: s.createdAt,
+        createdBy: s.createdBy,
+      })),
+      verifiedSeals: order.verifiedSeals.map((s: any) => ({
+        position: s.position,
+        code: "",
+        verifiedAt: s.verifiedAt,
+        verifiedBy: s.verifiedBy,
+      })),
+      appliedSeals: order.appliedSeals.map((s: any) => ({
+        position: s.position,
+        stage: s.stage,
+        code: "",
+        appliedAt: s.appliedAt,
+        appliedBy: s.appliedBy,
+      })),
+      gateChecks: (order.gateChecks || []).map((g: any) => ({
+        position: g.position,
+        code: "",
+        checkedAt: g.checkedAt,
+        checkedBy: g.checkedBy,
+      })),
       blockReason: order.blockReason ? "Aguardando análise do administrador" : undefined,
     };
   if (!["admin", "lideranca", "consulta"].includes(role) && order.status !== "finalizado") {
@@ -366,7 +429,9 @@ async function action(c: any, name: string, payload: any = {}) {
     return c.json(
       {
         success: false,
-        error: order?.blockReason || "Ordem bloqueada. Solicite a revisão do administrador.",
+        error:
+          order?.blockReason ||
+          "Ordem bloqueada. Solicite a revisão da liderança ou administrador.",
         data: result,
       },
       409,
@@ -376,7 +441,39 @@ async function action(c: any, name: string, payload: any = {}) {
 app.post("/loading-orders/:id/seal-color", async (c) =>
   action(c, "seal_color", await c.req.json()),
 );
-app.post("/loading-orders", async (c) => action(c, "create", await c.req.json()));
+app.post("/loading-orders", async (c) => {
+  const b = await c.req.json();
+  const { data: masters, error: mErr } = await c
+    .get("supabase")
+    .from("master_data")
+    .select("category,name,code")
+    .eq("active", true);
+  if (mErr) throw mErr;
+  const list = masters || [];
+  const hasDestino = list.some((m: any) => m.category === "destino" && m.name === b.destino);
+  const hasTransportadora = list.some(
+    (m: any) => m.category === "transportadora" && m.name === b.transportadora,
+  );
+  const hasTanque = list.some(
+    (m: any) => m.category === "tanque" && ((m.code || m.name) === b.tanque || m.name === b.tanque),
+  );
+  const hasProduto = list.some(
+    (m: any) =>
+      m.category === "produto" &&
+      ((m.code || m.name) === b.produtoCodigo || m.name === b.produtoCodigo),
+  );
+  if (!hasDestino || !hasTransportadora || !hasTanque || !hasProduto) {
+    return c.json(
+      {
+        success: false,
+        error:
+          "Destino, Transportadora, Tanque e Produto devem estar previamente cadastrados e ativos na Base de Dados (aba Cadastros).",
+      },
+      400,
+    );
+  }
+  return action(c, "create", b);
+});
 app.patch("/loading-orders/:id", async (c) => {
   const b = await c.req.json();
   if (b.status === "aguardando_conferencia_inicial") return action(c, "release");

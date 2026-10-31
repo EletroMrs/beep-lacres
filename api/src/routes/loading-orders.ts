@@ -2,7 +2,7 @@ const DETAIL_SELECT =
   "*, seals(*), checklist_responses(*), leadership_releases(*), departures(driver_name,document_number,departure_date,departure_time,created_at,recorded_by,recorded_at), gate_checks(*), loading_events(*)";
 // The overview and CSV need counts and order fields, never signature images or full history.
 const SUMMARY_SELECT =
-  "*, seals(position,initial_checked,applied,application_stage), gate_checks(position)";
+  "*, seals(position,initial_checked,initial_checked_by,initial_checked_at,applied,applied_by,applied_at,application_stage,created_by,created_at), checklist_responses(checklist_item_id,response,answered_by,answered_at,approved_by,approval_reason), leadership_releases(leader_id,released_at), departures(driver_name,recorded_by,recorded_at), gate_checks(position,checked_by,checked_at), loading_events(sequence,event_type,user_name,user_profile,occurred_at)";
 
 export async function getFullOrder(supabase: any, id: string): Promise<any> {
   const { data, error } = await supabase
@@ -78,6 +78,7 @@ function mapOrder(orderRow: any) {
     answeredBy: r.answered_by,
     exceptionApprovedAt: r.approved_by ? r.answered_at : undefined,
     exceptionApprovedBy: r.approved_by || undefined,
+    exceptionReason: r.approval_reason || undefined,
   }));
 
   return {

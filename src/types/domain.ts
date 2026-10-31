@@ -79,6 +79,7 @@ export interface ChecklistResponse {
   answeredBy: string;
   exceptionApprovedBy?: string;
   exceptionApprovedAt?: string;
+  exceptionReason?: string;
 }
 
 export interface ChecklistData {

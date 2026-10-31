@@ -5,9 +5,7 @@ import {
   FileBarChart2,
   Users,
   ShieldCheck,
-  Plus,
-  Wifi,
-  WifiOff,
+  Clock,
   LogIn,
   LogOut,
   UserRound,
@@ -22,7 +20,7 @@ import { useProfile } from "@/context/ProfileContext";
 import { PROFILE_LABELS } from "@/config/status";
 import { OrderWorkspace } from "./OrderWorkspace";
 
-type NavRoute = "/" | "/orders/new" | "/history" | "/admin";
+type NavRoute = "/" | "/history" | "/admin";
 type NavItem = {
   to: NavRoute;
   label: string;
@@ -32,10 +30,7 @@ type NavItem = {
 const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Operação",
-    items: [
-      { to: "/", label: "Visão geral", icon: LayoutDashboard },
-      { to: "/orders/new", label: "Nova ordem", icon: Plus },
-    ],
+    items: [{ to: "/", label: "Visão geral", icon: LayoutDashboard }],
   },
   {
     title: "Gestão e Auditoria",
@@ -46,22 +41,32 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+function formatSystemClock(now: Date): string {
+  const date = now.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  const time = now.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  return `${date} · ${time}`;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, userName, user, openLogin, logout, ready } = useProfile();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [online, setOnline] = useState(true);
+  const [clockText, setClockText] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
-    const sync = () => setOnline(navigator.onLine);
-    sync();
-    window.addEventListener("online", sync);
-    window.addEventListener("offline", sync);
-    return () => {
-      window.removeEventListener("online", sync);
-      window.removeEventListener("offline", sync);
-    };
+    const updateClock = () => setClockText(formatSystemClock(new Date()));
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -103,11 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const canShowNav = (to: string) =>
-    to === "/admin"
-      ? profile === "admin" && !!user
-      : to === "/orders/new"
-        ? !user || ["admin", "lideranca"].includes(profile)
-        : true;
+    to === "/admin" ? profile === "admin" && !!user : true;
 
   const flatNav = NAV_GROUPS.flatMap((g) => g.items).filter((n) => canShowNav(n.to));
 
@@ -190,7 +191,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-user" title={user ? `${userName} (${PROFILE_LABELS[profile]})` : "Visão geral aberta"}>
+          <div
+            className="sidebar-user"
+            title={user ? `${userName} (${PROFILE_LABELS[profile]})` : "Visão geral aberta"}
+          >
             <span className="user-avatar">
               {user ? userName.slice(0, 2).toUpperCase() : <UserRound size={16} />}
             </span>
@@ -207,7 +211,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           {!collapsed && (
             <div className="sidebar-version">
-              <span>AkzoNobel · Planta Mauá</span>
+              <span>AkzoNobel · Planta Santo André</span>
               <span className="sidebar-status-dot" title="Sistema operacional" />
             </div>
           )}
@@ -221,24 +225,34 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Building2 size={14} className="text-brand" />
               <span className="hidden sm:inline">AkzoNobel</span>
             </span>
-            <span className="header-divider" aria-hidden="true">/</span>
+            <span className="header-divider" aria-hidden="true">
+              /
+            </span>
             <span className="text-muted-foreground text-xs hidden md:inline">Operação</span>
-            <span className="header-divider hidden md:inline" aria-hidden="true">/</span>
+            <span className="header-divider hidden md:inline" aria-hidden="true">
+              /
+            </span>
             <span className="text-xs font-semibold text-foreground">{currentSectionLabel}</span>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <span className={`connection-pill ${online ? "is-online" : "is-offline"}`}>
-              {online ? <Wifi size={13} /> : <WifiOff size={13} />}
-              <span className="hidden sm:inline">{online ? "Conectado" : "Sem conexão"}</span>
-            </span>
+            {clockText && (
+              <span className="system-clock-pill" aria-label="Data e hora atual do sistema">
+                <Clock size={13} className="text-brand shrink-0" />
+                <span>{clockText}</span>
+              </span>
+            )}
 
             <button
               type="button"
               onClick={toggleTheme}
               className="theme-toggle-btn"
               aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-              title={theme === "dark" ? "Mudar para modo claro (Branco Gelo)" : "Mudar para modo escuro"}
+              title={
+                theme === "dark"
+                  ? "Mudar para modo claro (Branco Gelo)"
+                  : "Mudar para modo escuro"
+              }
             >
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
               <span className="hidden md:inline">{theme === "dark" ? "Claro" : "Escuro"}</span>
@@ -285,7 +299,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <footer className="workspace-footer print:hidden">
           <span>Controle de Lacres · Rastreabilidade Eletrônica</span>
-          <span>AkzoNobel</span>
+          <span>AkzoNobel · Planta Santo André</span>
         </footer>
       </div>
 
