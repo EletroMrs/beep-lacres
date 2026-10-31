@@ -84,6 +84,7 @@ export interface ChecklistResponse {
 
 export interface ChecklistData {
   responses: ChecklistResponse[];
+  hygieneCertNumber?: string;
   inmetroInspection?: string;
   inmetroDate?: string;
   inmetroNext?: string;

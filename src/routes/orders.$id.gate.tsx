@@ -43,11 +43,16 @@ function GatePage() {
       </AppShell>
     );
   const allowed = ["admin", "portaria"].includes(profile) && order.status === "aguardando_portaria";
-  const done = order.gateChecks.length === 3;
+  const done = order.gateChecks.length >= 3;
   async function scan(code: string) {
     try {
-      await verifyGateSeal(id, code);
-      toast.success("Lacre conferido na portaria");
+      const updated = await verifyGateSeal(id, code);
+      setOrder(updated);
+      if (updated.gateChecks.length >= 3) {
+        toast.success("Os 3 lacres da portaria foram conferidos! Saída liberada.");
+      } else {
+        toast.success("Lacre conferido na portaria");
+      }
       await refresh();
     } catch (e) {
       await refresh();
@@ -135,17 +140,17 @@ function GatePage() {
           </span>
           <h2 className="mt-5 text-lg font-medium">Confira antes da saída</h2>
           <p className="page-description mb-6">
-            Bipe novamente os três lacres inferiores do caminhão, em qualquer ordem. Os números
-            esperados não são exibidos.
+            Bipe quaisquer três lacres na portaria, em qualquer ordem. Ao bipar 3 lacres, a saída
+            estará pronta para liberação.
           </p>
           <div className="flex items-center justify-between text-sm mb-3">
-            <span className="text-muted-foreground">Lacres revisados</span>
-            <span className="font-mono text-brand">{order.gateChecks.length} / 3</span>
+            <span className="text-muted-foreground">Lacres revisados na portaria</span>
+            <span className="font-mono text-brand">{Math.min(order.gateChecks.length, 3)} / 3</span>
           </div>
           <div className="h-1.5 rounded-full bg-panel-elev mb-6 overflow-hidden">
             <div
               className="h-full bg-brand rounded-full transition-all"
-              style={{ width: `${(order.gateChecks.length / 3) * 100}%` }}
+              style={{ width: `${Math.min((order.gateChecks.length / 3) * 100, 100)}%` }}
             />
           </div>
           {order.status.startsWith("bloqueado") ? (
@@ -163,9 +168,11 @@ function GatePage() {
               Salve o nome e o RG do motorista para iniciar a conferência final.
             </div>
           ) : done ? (
-            <div className="notice text-success">Os três lacres inferiores foram conferidos.</div>
+            <div className="notice text-success">
+              Os três lacres da portaria foram conferidos. Saída pronta para liberação.
+            </div>
           ) : (
-            <SealScanner onScan={scan} placeholder="Bipe um dos lacres inferiores" />
+            <SealScanner onScan={scan} placeholder="Bipe qualquer lacre na portaria" />
           )}
         </section>
         <section className="panel">

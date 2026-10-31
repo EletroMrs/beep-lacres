@@ -31,6 +31,7 @@ export const Route = createFileRoute("/orders/$id/checklist")({
 });
 
 const emptyExtras = {
+  hygieneCertNumber: "",
   inmetroInspection: "",
   inmetroDate: "",
   inmetroNext: "",
@@ -78,6 +79,7 @@ function ChecklistPage() {
             o.checklist[key as keyof typeof emptyExtras] || "",
           ]),
         ),
+        hygieneCertNumber: o.checklist.hygieneCertNumber || o.checklist.inmetroInspection || "",
       });
     }
     return o;
@@ -273,12 +275,19 @@ function ChecklistPage() {
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <label className="field-label">
-            Nº inspeção Inmetro
+            Nº do certificado de higienização
             <input
               className="form-input mt-2"
               disabled={!allowed || busy}
-              value={extras.inmetroInspection}
-              onChange={(e) => setExtras({ ...extras, inmetroInspection: e.target.value })}
+              placeholder="Informe o nº do certificado"
+              value={extras.hygieneCertNumber}
+              onChange={(e) =>
+                setExtras({
+                  ...extras,
+                  hygieneCertNumber: e.target.value,
+                  inmetroInspection: e.target.value,
+                })
+              }
             />
           </label>
           <label className="field-label">

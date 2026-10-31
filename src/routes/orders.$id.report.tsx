@@ -35,7 +35,7 @@ const ACTIONS: Record<string, string> = {
   resume: "Carregamento retomado",
   finish: "Carregamento concluído",
   driver: "Dados do motorista registrados",
-  gate: "Lacre inferior revisado na portaria",
+  gate: "Lacre revisado na portaria",
   finalize: "Saída liberada e processo finalizado",
   divergencia: "Bloqueio por divergência",
   unblock: "Ordem desbloqueada pelo administrador",
@@ -213,7 +213,9 @@ function ReportPage() {
                 {order.expectedSeals.map((s) => {
                   const v = order.verifiedSeals.find((v) => v.position === s.position),
                     a = order.appliedSeals.find((a) => a.position === s.position),
-                    g = order.gateChecks.find((g) => g.position === s.position);
+                    g = order.gateChecks.find(
+                      (g) => (s.code && g.code === s.code) || g.position === s.position,
+                    );
                   return (
                     <tr key={s.position}>
                       <td>
@@ -237,13 +239,7 @@ function ReportPage() {
                       <td>
                         <Stamp name={a?.appliedBy} at={a?.appliedAt} />
                       </td>
-                      <td>
-                        {a?.stage === "superior" ? (
-                          "Não se aplica"
-                        ) : (
-                          <Stamp name={g?.checkedBy} at={g?.checkedAt} />
-                        )}
-                      </td>
+                      <td>{g ? <Stamp name={g.checkedBy} at={g.checkedAt} /> : "—"}</td>
                     </tr>
                   );
                 })}
@@ -254,7 +250,10 @@ function ReportPage() {
         </Section>
         <Section number="03" title="Inspeção, higienização e checklist">
           <dl className="report-grid">
-            <KV label="Nº inspeção Inmetro" value={order.checklist.inmetroInspection} />
+            <KV
+              label="Nº do certificado de higienização"
+              value={order.checklist.hygieneCertNumber || order.checklist.inmetroInspection}
+            />
             <KV label="Data da inspeção" value={formatDate(order.checklist.inmetroDate)} />
             <KV label="Próxima inspeção" value={formatDate(order.checklist.inmetroNext)} />
             <KV label="Última higienização" value={formatDate(order.checklist.hygieneCertDate)} />
@@ -385,13 +384,13 @@ function ReportPage() {
                 )
               }
             />
-            <KV label="Revisão dos inferiores" value={`${order.gateChecks.length} de 3 lacres`} />
+            <KV label="Lacres conferidos na portaria" value={`${order.gateChecks.length} de 3 lacres`} />
             <KV label="Saída liberada por" value={order.finalizedBy} />
             <KV label="Data e hora da saída" value={formatDateTime(order.gateFinishedAt)} />
           </dl>
           <p className="report-note">
             {finished
-              ? "Processo encerrado após a nova leitura dos três lacres inferiores na portaria."
+              ? "Processo encerrado após a conferência de três lacres na portaria."
               : "Processo ainda não encerrado. A saída depende da conclusão de todas as etapas."}
           </p>
         </Section>
