@@ -118,7 +118,7 @@ app.use("/*", async (c, next) => {
       {
         success: false,
         code: "MASTER_REQUIRED",
-        error: "Confirme a senha mestra para desbloquear a ordem.",
+        error: "Confirme a sua senha de usuário para desbloquear a ordem.",
       },
       403,
     );
@@ -136,8 +136,12 @@ app.post("/auth/unlock", async (c) => {
       { success: false, error: "Somente administrador/supervisor pode desbloquear ordens." },
       403,
     );
-  if (String(pin) !== (c.env.MASTER_PASSWORD || "1234"))
-    return c.json({ success: false, error: "Senha mestra inválida." }, 403);
+  const { data: valid, error } = await c
+    .get("supabase")
+    .rpc("tt_verify_password", { p_user_id: actor.id, p_password: String(pin ?? "") });
+  if (error) throw error;
+  if (!valid)
+    return c.json({ success: false, error: "Senha incorreta. Digite a senha do seu usuário." }, 403);
   const payload = btoa(JSON.stringify({ id: actor.id, exp: Date.now() + 15 * 60 * 1000 }));
   const signature = await crypto.subtle.sign("HMAC", await signingKey(c), encoder.encode(payload));
   return c.json({

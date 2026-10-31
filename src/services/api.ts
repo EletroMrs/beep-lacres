@@ -58,7 +58,7 @@ export async function request(path: string, options?: RequestInit, retry = true)
   const json = await response.json();
   if (json.code === "MASTER_REQUIRED" && retry) {
     const pin = await askMasterPassword();
-    if (!pin) throw new Error("Ação cancelada. A senha mestra é obrigatória.");
+    if (!pin) throw new Error("Ação cancelada. A confirmação de senha é obrigatória.");
     const unlocked = await request(
       "/auth/unlock",
       { method: "POST", body: JSON.stringify({ pin }) },

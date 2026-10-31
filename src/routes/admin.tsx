@@ -149,11 +149,6 @@ function AdminPage() {
           <div className="stat-value">{blocked.length}</div>
           <p className="text-[11px] text-muted-foreground">ordens bloqueadas</p>
         </div>
-        <div className="stat-card">
-          <p className="text-xs text-muted-foreground">Supervisão da fábrica</p>
-          <div className="mt-5 text-lg font-medium">Fulvio e Alvaro</div>
-          <p className="mt-2 text-[11px] text-muted-foreground">Responsáveis pela administração</p>
-        </div>
       </div>
       <div className="filter-bar justify-between">
         <div role="tablist" className="flex flex-wrap gap-1">
