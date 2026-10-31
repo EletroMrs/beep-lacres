@@ -1,71 +1,584 @@
+import { SealColorsAdmin } from "@/components/SealColorsAdmin";
+import { DateInput } from "@/components/DateInput";
+import { addCalendarMonths, hygieneState, todayISO } from "@/lib/dates";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Users, SlidersHorizontal, ShieldAlert, Pencil, X, Search } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
-import { listEvents } from "@/services/api";
-import type { AuditEvent } from "@/types/domain";
-import { DEFAULT_CHECKLIST, PROFILE_LABELS } from "@/config/status";
-
+import {
+  listUsers,
+  createUser,
+  updateUser,
+  listMasterData,
+  saveMasterData,
+  listOrders,
+  unblock,
+  saveHygieneDate,
+} from "@/services/api";
+import { PROFILE_LABELS } from "@/config/status";
+import { useProfile, useActor } from "@/context/ProfileContext";
+import type { User, MasterData, Order, Profile } from "@/types/domain";
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Administração" }] }),
+  head: () => ({ meta: [{ title: "Cadastros e equipe — Controle de Lacres" }] }),
   component: AdminPage,
 });
-
+const CATEGORIES = {
+  transportadora: "Transportadoras",
+  destino: "Destinos",
+  tanque: "Tanques",
+  produto: "Produtos",
+};
 function AdminPage() {
-  const [events, setEvents] = useState<AuditEvent[]>([]);
-  useEffect(() => { listEvents().then(setEvents); }, []);
+  const { profile } = useProfile();
+  const actor = useActor();
+  const [tab, setTab] = useState("equipe");
+  const [users, setUsers] = useState<User[]>([]);
+  const [masters, setMasters] = useState<MasterData[]>([]);
+  const [blocked, setBlocked] = useState<Order[]>([]);
+  const [category, setCategory] = useState<MasterData["category"]>("transportadora");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [userForm, setUserForm] = useState<{
+    id?: string;
+    name: string;
+    username: string;
+    password: string;
+    profile: Profile;
+    active: boolean;
+  } | null>(null);
+  const [masterForm, setMasterForm] = useState<Partial<MasterData> | null>(null);
+  const [unlock, setUnlock] = useState<Order | null>(null);
+  const [reason, setReason] = useState("");
+  const [hygieneDate, setHygieneDate] = useState("");
+  const [saving, setSaving] = useState(false);
+  const refresh = useCallback(async () => {
+    try {
+      const [m, o, u] = await Promise.all([
+        listMasterData(),
+        listOrders(),
+        profile === "admin" ? listUsers() : Promise.resolve([]),
+      ]);
+      setMasters(m);
+      setBlocked(o.filter((x) => x.status.startsWith("bloqueado")));
+      setUsers(u);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao carregar cadastros");
+    } finally {
+      setLoading(false);
+    }
+  }, [profile]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  const activeTab = tab;
+  if (profile !== "admin")
+    return (
+      <AppShell>
+        <div className="notice">Acesso exclusivo do administrador/supervisor.</div>
+      </AppShell>
+    );
+  const matches = (s: string) => s.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+  async function save(fn: () => Promise<unknown>) {
+    setSaving(true);
+    try {
+      await fn();
+      toast.success("Alterações salvas");
+      setUserForm(null);
+      setMasterForm(null);
+      setUnlock(null);
+      setReason("");
+      await refresh();
+      window.dispatchEvent(new Event("lacres:users"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao salvar");
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <AppShell>
-      <h1 className="mb-4 text-2xl font-semibold">Administração</h1>
-
-      <section className="mb-6 rounded-lg border border-panel-border bg-panel p-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Perfis disponíveis (demo)</h2>
-        <ul className="space-y-1 text-sm">
-          {Object.entries(PROFILE_LABELS).map(([k, v]) => (
-            <li key={k}><span className="font-mono text-brand">{k}</span> — {v}</li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="mb-6 rounded-lg border border-panel-border bg-panel p-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Itens do checklist</h2>
-        <ol className="space-y-1 text-sm">
-          {DEFAULT_CHECKLIST.map((i) => (
-            <li key={i.id}><span className="text-muted-foreground">{i.id}.</span> {i.label} {i.allowNA && <span className="text-warn text-xs">(N/A permitido)</span>}</li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="rounded-lg border border-panel-border bg-panel p-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Auditoria — últimos {events.length} eventos</h2>
-        <div className="max-h-[500px] overflow-y-auto overflow-x-auto -mx-4 px-4">
-          <table className="w-full text-xs min-w-[750px]">
-            <thead className="sticky top-0 bg-panel text-muted-foreground">
-              <tr>
-                <th className="p-2 text-left">Quando</th>
-                <th className="p-2 text-left">Usuário</th>
-                <th className="p-2 text-left">Perfil</th>
-                <th className="p-2 text-left">Ação</th>
-                <th className="p-2 text-left">Ordem</th>
-                <th className="p-2 text-left">Justificativa</th>
-                <th className="p-2 text-left">Modo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((e) => (
-                <tr key={e.id} className="border-t border-panel-border">
-                  <td className="p-2">{new Date(e.at).toLocaleString("pt-BR")}</td>
-                  <td className="p-2">{e.user}</td>
-                  <td className="p-2">{e.profile}</td>
-                  <td className="p-2 font-mono text-brand">{e.action}</td>
-                  <td className="p-2">{e.orderId?.slice(0, 8)}</td>
-                  <td className="p-2">{e.justification}</td>
-                  <td className="p-2">{e.online ? "online" : "offline"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="eyebrow">GESTÃO DA OPERAÇÃO</span>
+          <h1 className="mt-2 font-semibold">Cadastros e equipe</h1>
+          <p className="page-description">
+            Organize os acessos e as informações usadas nos carregamentos.
+          </p>
         </div>
-      </section>
+        {!["bloqueios", "cores"].includes(activeTab) && (
+          <button
+            className="primary-button"
+            onClick={() =>
+              activeTab === "equipe"
+                ? setUserForm({
+                    name: "",
+                    username: "",
+                    password: "1234",
+                    profile: "operador",
+                    active: true,
+                  })
+                : setMasterForm({ category, name: "", code: "", active: true })
+            }
+          >
+            <Plus size={17} />
+            {activeTab === "equipe" ? "Novo usuário" : "Novo cadastro"}
+          </button>
+        )}
+      </div>
+      <div className="stat-grid">
+        <div className="stat-card">
+          <Users className="stat-icon" size={36} />
+          <p className="text-xs text-muted-foreground">Equipe cadastrada</p>
+          <div className="stat-value">
+            {profile === "admin" ? users.filter((u) => u.active).length : "—"}
+          </div>
+          <p className="text-[11px] text-muted-foreground">usuários ativos</p>
+        </div>
+        <div className="stat-card">
+          <SlidersHorizontal className="stat-icon" size={36} />
+          <p className="text-xs text-muted-foreground">Base operacional</p>
+          <div className="stat-value">{masters.filter((m) => m.active).length}</div>
+          <p className="text-[11px] text-muted-foreground">cadastros disponíveis</p>
+        </div>
+        <div className="stat-card">
+          <ShieldAlert className="stat-icon text-warn" size={36} />
+          <p className="text-xs text-muted-foreground">Precisam de atenção</p>
+          <div className="stat-value">{blocked.length}</div>
+          <p className="text-[11px] text-muted-foreground">ordens bloqueadas</p>
+        </div>
+        <div className="stat-card">
+          <p className="text-xs text-muted-foreground">Supervisão da fábrica</p>
+          <div className="mt-5 text-lg font-medium">Fulvio e Alvaro</div>
+          <p className="mt-2 text-[11px] text-muted-foreground">Responsáveis pela administração</p>
+        </div>
+      </div>
+      <div className="filter-bar justify-between">
+        <div role="tablist" className="flex flex-wrap gap-1">
+          <button
+            role="tab"
+            aria-selected={activeTab === "cores"}
+            className="tab-button"
+            onClick={() => setTab("cores")}
+          >
+            Cores dos lacres
+          </button>
+          {profile === "admin" && (
+            <button
+              role="tab"
+              aria-selected={activeTab === "equipe"}
+              className="tab-button"
+              onClick={() => setTab("equipe")}
+            >
+              Equipe
+            </button>
+          )}
+          <button
+            role="tab"
+            aria-selected={activeTab === "base"}
+            className="tab-button"
+            onClick={() => setTab("base")}
+          >
+            Base operacional
+          </button>
+          {profile === "admin" && (
+            <button
+              role="tab"
+              aria-selected={activeTab === "bloqueios"}
+              className="tab-button"
+              onClick={() => setTab("bloqueios")}
+            >
+              Bloqueios ({blocked.length})
+            </button>
+          )}
+        </div>
+        <label className="flex items-center gap-2">
+          <Search size={15} className="text-muted-foreground" />
+          <input
+            aria-label="Buscar cadastros"
+            placeholder="Buscar cadastro…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="bg-transparent text-sm outline-none min-w-0"
+          />
+        </label>
+      </div>
+      {error && (
+        <div role="alert" className="notice mb-4 text-danger">
+          {error}
+          <button onClick={() => void refresh()} className="ml-3 underline">
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      {loading ? (
+        <div className="notice">Carregando cadastros…</div>
+      ) : (
+        <>
+          {activeTab === "cores" && <SealColorsAdmin />}
+          {activeTab === "equipe" && (
+            <div className="overflow-x-auto rounded-xl border border-panel-border bg-panel">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Usuário</th>
+                    <th>Nome de usuário</th>
+                    <th>Perfil</th>
+                    <th>Status</th>
+                    <th>
+                      <span className="sr-only">Ações</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users
+                    .filter((u) => matches(u.name + " " + u.username))
+                    .map((u) => (
+                      <tr key={u.id}>
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <span className="user-avatar">{u.name.slice(0, 2).toUpperCase()}</span>
+                            <strong className="font-medium">{u.name}</strong>
+                          </div>
+                        </td>
+                        <td className="text-muted-foreground">{u.username}</td>
+                        <td>{PROFILE_LABELS[u.profile]}</td>
+                        <td>
+                          <span className={u.active ? "text-success" : "text-muted-foreground"}>
+                            {u.active ? "Ativo" : "Inativo"}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            className="secondary-button"
+                            onClick={() => setUserForm({ ...u, password: "" })}
+                          >
+                            <Pencil size={13} />
+                            Editar
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {activeTab === "base" && (
+            <>
+              <div className="flex flex-wrap gap-2 mb-4">
+                {Object.entries(CATEGORIES).map(([key, label]) => (
+                  <button
+                    key={key}
+                    className={`secondary-button ${category === key ? "text-brand border-brand" : ""}`}
+                    onClick={() => setCategory(key as MasterData["category"])}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {masters.filter((m) => m.category === category && matches(m.name + " " + m.code))
+                .length === 0 ? (
+                <div className="empty-state">
+                  <SlidersHorizontal size={28} className="text-brand mb-4" />
+                  <h2 className="font-medium">Sua base começa aqui</h2>
+                  <p>
+                    Cadastre {CATEGORIES[category].toLowerCase()} para agilizar a criação das
+                    próximas ordens.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto border border-panel-border rounded-xl bg-panel">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Nome</th>
+                        <th>Código</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {masters
+                        .filter((m) => m.category === category && matches(m.name + " " + m.code))
+                        .map((m) => (
+                          <tr key={m.id}>
+                            <td>{m.name}</td>
+                            <td>{m.code || "—"}</td>
+                            <td className={m.active ? "text-success" : "text-muted-foreground"}>
+                              {m.active ? "Ativo" : "Inativo"}
+                            </td>
+                            <td>
+                              <button className="secondary-button" onClick={() => setMasterForm(m)}>
+                                <Pencil size={13} />
+                                Editar
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+          {activeTab === "bloqueios" &&
+            (blocked.length === 0 ? (
+              <div className="empty-state">
+                <ShieldAlert size={28} className="text-success mb-4" />
+                <h2>Nenhuma ordem bloqueada</h2>
+                <p>As divergências aparecerão aqui para análise do administrador.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {blocked
+                  .filter((o) => matches(o.code + " " + o.placa))
+                  .map((o) => (
+                    <div
+                      key={o.id}
+                      className="panel flex flex-wrap justify-between items-center gap-4"
+                    >
+                      <div>
+                        <strong className="text-brand text-sm">
+                          {o.code} · {o.placa}
+                        </strong>
+                        <p className="text-sm text-muted-foreground mt-2">{o.blockReason}</p>
+                      </div>
+                      <button
+                        className="secondary-button text-warn"
+                        onClick={() => {
+                          setHygieneDate(o.checklist.hygieneCertDate || "");
+                          setUnlock(o);
+                        }}
+                      >
+                        Analisar e desbloquear
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            ))}
+        </>
+      )}
+      {(userForm || masterForm || unlock) && (
+        <div className="modal-backdrop">
+          <form
+            className="modal-card"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (userForm)
+                void save(() =>
+                  userForm.id ? updateUser(userForm as User) : createUser(userForm),
+                );
+              if (masterForm) void save(() => saveMasterData(masterForm));
+              if (unlock)
+                void save(async () => {
+                  if (unlock.blockType === "hygiene_expired") {
+                    if (hygieneState(hygieneDate) !== "valid")
+                      throw new Error("Informe um certificado válido, com menos de três meses.");
+                    await saveHygieneDate(unlock.id, hygieneDate);
+                  }
+                  return unblock(
+                    unlock.id,
+                    unlock.blockedFrom || "aguardando_checklist",
+                    reason,
+                    actor,
+                  );
+                });
+            }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold">
+                {userForm
+                  ? userForm.id
+                    ? "Editar usuário"
+                    : "Novo usuário"
+                  : masterForm
+                    ? "Cadastro operacional"
+                    : "Desbloquear ordem"}
+              </h2>
+              <button
+                type="button"
+                aria-label="Fechar"
+                onClick={() => {
+                  setUserForm(null);
+                  setMasterForm(null);
+                  setUnlock(null);
+                  setReason("");
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            {userForm && (
+              <div className="mt-6 space-y-4">
+                <label className="field-label">
+                  Nome do operador
+                  <input
+                    required
+                    className="form-input mt-2"
+                    value={userForm.name}
+                    onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
+                  />
+                </label>
+                <label className="field-label">
+                  Nome de usuário
+                  <input
+                    required
+
+                    pattern="[a-z0-9._-]{3,40}"
+                    className="form-input mt-2"
+                    value={userForm.username}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, username: e.target.value.toLowerCase() })
+                    }
+                  />
+                </label>
+                <label className="field-label">
+                  {userForm.id ? "Nova senha (opcional)" : "Senha"}
+                  <input
+                    type="password"
+                    required={!userForm.id}
+                    minLength={4}
+                    maxLength={72}
+                    autoComplete="new-password"
+                    value={userForm.password}
+                    onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                    className="form-input mt-2"
+                    placeholder={
+                      userForm.id ? "Deixe em branco para manter a senha" : "Senha inicial"
+                    }
+                  />
+                </label>
+                <label className="field-label">
+                  Perfil
+                  <select
+                    className="form-input mt-2"
+                    value={userForm.profile}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, profile: e.target.value as Profile })
+                    }
+                  >
+                    {Object.entries(PROFILE_LABELS).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {userForm.id && (
+                  <label className="flex gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={userForm.active}
+                      onChange={(e) => setUserForm({ ...userForm, active: e.target.checked })}
+                    />
+                    Acesso ativo
+                  </label>
+                )}
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Administrador/supervisor gerencia os cadastros. Liderança libera sua etapa.
+                  Operadores conferem e executam o carregamento. Portaria revisa a saída. Somente
+                  administrador desbloqueia ordens e gerencia acessos.
+                </p>
+              </div>
+            )}
+            {masterForm && (
+              <div className="mt-6 space-y-4">
+                <label className="field-label">
+                  Nome
+                  <input
+                    required
+                    className="form-input mt-2"
+                    value={masterForm.name || ""}
+                    onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
+                  />
+                </label>
+                <label className="field-label">
+                  Código (opcional)
+                  <input
+                    className="form-input mt-2"
+                    value={masterForm.code || ""}
+                    onChange={(e) => setMasterForm({ ...masterForm, code: e.target.value })}
+                  />
+                </label>
+                {masterForm.id && (
+                  <label className="flex gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={masterForm.active}
+                      onChange={(e) => setMasterForm({ ...masterForm, active: e.target.checked })}
+                    />
+                    Cadastro ativo
+                  </label>
+                )}
+              </div>
+            )}
+            {unlock && (
+              <div className="mt-6">
+                <p className="text-sm">
+                  {unlock.code} · {unlock.placa}
+                </p>
+                <p className="text-sm text-danger mt-3">{unlock.blockReason}</p>
+                {unlock.blockType === "hygiene_expired" && (
+                  <div className="mt-5 space-y-4">
+                    <p className="text-xs text-muted-foreground">
+                      O certificado vencido não pode ser liberado como válido. Registre uma nova
+                      higienização dentro do prazo antes de desbloquear.
+                    </p>
+                    <label className="field-label">
+                      Nova data de higienização
+                      <DateInput
+                        required
+                        max={todayISO()}
+                        value={hygieneDate}
+                        onChange={setHygieneDate}
+                        className="form-input mt-2"
+                      />
+                    </label>
+                    <label className="field-label">
+                      Próxima higienização
+                      <DateInput
+                        readOnly
+                        value={addCalendarMonths(hygieneDate)}
+                        className="form-input mt-2"
+                      />
+                    </label>
+                  </div>
+                )}
+                <label className="field-label mt-5">
+                  Justificativa obrigatória
+                  <textarea
+                    required
+                    minLength={5}
+                    rows={4}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    className="form-input mt-2"
+                  />
+                </label>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  O desbloqueio será registrado e a ordem voltará à etapa em que foi bloqueada. O
+                  número do lacre cadastrado será preservado.
+                </p>
+              </div>
+            )}
+            <button
+              disabled={
+                saving ||
+                !!(unlock?.blockType === "hygiene_expired" && hygieneState(hygieneDate) !== "valid")
+              }
+              className="primary-button mt-6 w-full"
+            >
+              {saving
+                ? "Salvando…"
+                : unlock
+                  ? "Registrar justificativa e desbloquear"
+                  : "Salvar cadastro"}
+            </button>
+          </form>
+        </div>
+      )}
     </AppShell>
   );
 }

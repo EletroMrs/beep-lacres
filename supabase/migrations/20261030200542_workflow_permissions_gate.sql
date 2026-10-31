@@ -1,0 +1,177 @@
+BEGIN;
+ALTER TABLE public.users ADD COLUMN auth_id uuid UNIQUE REFERENCES auth.users(id);
+CREATE UNIQUE INDEX users_login_idx ON public.users (lower(employee_number));
+ALTER TABLE public.users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','lideranca','operador','portaria','consulta'));
+ALTER TABLE public.loading_orders ADD COLUMN order_date date;
+ALTER TABLE public.loading_orders ADD COLUMN observations text;
+ALTER TABLE public.loading_orders ADD COLUMN checklist_extra jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE public.loading_orders ADD COLUMN checklist_approved_at timestamptz;
+ALTER TABLE public.loading_orders ADD COLUMN checklist_approved_by text;
+ALTER TABLE public.loading_orders ADD COLUMN loading_occurrences text;
+ALTER TABLE public.loading_orders ADD COLUMN loading_observation text;
+ALTER TABLE public.loading_orders ADD COLUMN blocked_from text;
+ALTER TABLE public.loading_orders ADD COLUMN block_reason text;
+ALTER TABLE public.loading_orders ADD COLUMN gate_finished_at timestamptz;
+ALTER TABLE public.seals ADD COLUMN justification text;
+ALTER TABLE public.seals ADD COLUMN created_by text;
+ALTER TABLE public.seals ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
+-- Do not silently discard legacy fourth seals.
+DO $$ BEGIN
+ IF EXISTS (SELECT 1 FROM public.seals WHERE position='SAIDA_4') THEN
+  RAISE EXCEPTION 'Existem lacres SAIDA_4; revisar antes de migrar.';
+ END IF;
+END $$;
+ALTER TABLE public.seals DROP CONSTRAINT seals_position_check;
+ALTER TABLE public.seals ADD CONSTRAINT seals_position_check CHECK(position IN ('SAIDA_1','SAIDA_2','SAIDA_3','BOCA_1','BOCA_2','BOCA_3'));
+CREATE TABLE public.gate_checks (
+ id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+ loading_order_id text NOT NULL REFERENCES public.loading_orders(id) ON DELETE CASCADE,
+ position text NOT NULL CHECK(position IN ('SAIDA_1','SAIDA_2','SAIDA_3')),
+ seal_number text NOT NULL, checked_by text NOT NULL, checked_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(loading_order_id,position)
+);
+CREATE TABLE public.master_data (
+ id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+ category text NOT NULL CHECK(category IN ('transportadora','destino','tanque','produto')),
+ name text NOT NULL CHECK(length(trim(name))>0), code text, active boolean NOT NULL DEFAULT true,
+ created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(category,name)
+);
+ALTER TABLE public.gate_checks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.master_data ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gate_checks, public.master_data FROM anon,authenticated;
+GRANT ALL ON public.gate_checks, public.master_data TO service_role;
+CREATE SEQUENCE public.order_number_seq;
+GRANT USAGE ON SEQUENCE public.order_number_seq TO service_role;
+
+-- Every operational mutation locks the order, validates the authenticated actor,
+-- updates its stage and writes audit in the same transaction.
+CREATE FUNCTION public.tt_action(p_order text,p_actor text,p_action text,p_payload jsonb DEFAULT '{}') RETURNS jsonb
+LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+ u public.users%rowtype; o public.loading_orders%rowtype; s public.seals%rowtype;
+ v_id text := p_order; v_now text := clock_timestamp()::text;
+ v_code text := upper(regexp_replace(trim(coalesce(p_payload->>'seal_number','')), '\s+', '', 'g'));
+ v_pos text := p_payload->>'position'; v_reason text := trim(coalesce(p_payload->>'justification',''));
+ v_count int; v_next text; v_before jsonb; v_item public.checklist_items%rowtype;
+BEGIN
+ SELECT * INTO u FROM public.users WHERE id=p_actor AND active=1;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Usuário inativo ou inválido'; END IF;
+ IF p_action='create' THEN
+  IF u.role NOT IN ('admin','lideranca') THEN RAISE EXCEPTION 'Somente liderança e administrador podem cadastrar ordens'; END IF;
+  IF coalesce(p_payload->>'placa','')='' OR coalesce(p_payload->>'destino','')='' OR coalesce(p_payload->>'transportadora','')='' OR coalesce(p_payload->>'tanque','')='' OR coalesce(p_payload->>'produtoCodigo','')='' OR coalesce(p_payload->>'produtoDescricao','')='' OR coalesce(p_payload->>'lote','')='' OR coalesce((p_payload->>'volumeProgramado')::numeric,0)<=0 THEN RAISE EXCEPTION 'Preencha todos os dados da ordem e um volume positivo'; END IF;
+  v_id:=gen_random_uuid()::text;
+  INSERT INTO public.loading_orders(id,order_number,status,trailer_plate,destination,carrier,tank_code,product_code,product_description,lot_number,planned_volume_liters,created_by,created_at,order_date,observations)
+  VALUES(v_id,'CAR-'||extract(year from now())::text||'-'||lpad(nextval('public.order_number_seq')::text,6,'0'),'aguardando_cadastro_lacres',upper(p_payload->>'placa'),p_payload->>'destino',p_payload->>'transportadora',p_payload->>'tanque',p_payload->>'produtoCodigo',p_payload->>'produtoDescricao',p_payload->>'lote',(p_payload->>'volumeProgramado')::numeric,u.name,v_now,(p_payload->>'data')::date,p_payload->>'observacoes');
+ ELSE
+  SELECT * INTO o FROM public.loading_orders WHERE id=p_order FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Ordem não encontrada'; END IF;
+  v_before:=jsonb_build_object('status',o.status);
+  IF o.status IN ('finalizado','cancelado') THEN RAISE EXCEPTION 'Ordem encerrada não pode ser alterada'; END IF;
+  IF o.status IN ('bloqueado_divergencia','bloqueado_checklist') AND p_action<>'unblock' THEN RAISE EXCEPTION 'Ordem bloqueada. Solicite desbloqueio ao administrador'; END IF;
+  IF p_action IN ('register','remove','release') THEN
+   IF u.role NOT IN ('admin','lideranca') THEN RAISE EXCEPTION 'A operação não pode alterar o cadastro da ordem'; END IF;
+   IF o.status<>'aguardando_cadastro_lacres' THEN RAISE EXCEPTION 'Cadastro encerrado para esta ordem'; END IF;
+  ELSIF p_action='unblock' THEN
+   IF u.role<>'admin' THEN RAISE EXCEPTION 'Somente administrador pode desbloquear'; END IF;
+   IF length(v_reason)<5 THEN RAISE EXCEPTION 'Informe uma justificativa de pelo menos 5 caracteres'; END IF;
+   IF o.status NOT IN ('bloqueado_divergencia','bloqueado_checklist') OR o.blocked_from IS NULL THEN RAISE EXCEPTION 'Esta ordem não está bloqueada'; END IF;
+  ELSIF p_action='leadership' THEN
+   IF u.role NOT IN ('admin','lideranca') THEN RAISE EXCEPTION 'Somente liderança e administrador podem liberar'; END IF;
+  ELSIF p_action IN ('gate','finalize') THEN
+   IF u.role NOT IN ('admin','portaria') THEN RAISE EXCEPTION 'Somente portaria ou administrador podem revisar a saída'; END IF;
+  ELSIF p_action='cancel' THEN
+   IF u.role<>'admin' OR length(v_reason)<5 THEN RAISE EXCEPTION 'Cancelamento exige administrador e justificativa'; END IF;
+  ELSE
+   IF u.role NOT IN ('operador','admin') THEN RAISE EXCEPTION 'Esta etapa é de responsabilidade da operação'; END IF;
+  END IF;
+  CASE p_action
+  WHEN 'register' THEN
+   IF v_code='' OR v_pos NOT IN ('SAIDA_1','SAIDA_2','SAIDA_3','BOCA_1','BOCA_2','BOCA_3') OR v_pos IS NULL THEN RAISE EXCEPTION 'Posição ou lacre inválido'; END IF;
+   IF p_payload->>'entry_method'='MANUAL' AND length(v_reason)<5 THEN RAISE EXCEPTION 'Cadastro manual exige justificativa de pelo menos 5 caracteres'; END IF;
+   INSERT INTO public.seals(loading_order_id,position,seal_number,entry_method,status,initial_checked,applied,justification,created_by)
+   VALUES(p_order,v_pos,v_code,p_payload->>'entry_method','REGISTERED',0,0,v_reason,u.name);
+  WHEN 'remove' THEN
+   DELETE FROM public.seals WHERE loading_order_id=p_order AND position=v_pos;
+  WHEN 'release' THEN
+   SELECT count(*) INTO v_count FROM public.seals WHERE loading_order_id=p_order;
+   IF v_count<>6 THEN RAISE EXCEPTION 'Cadastre os seis lacres antes de liberar'; END IF;
+   UPDATE public.loading_orders SET status='aguardando_conferencia_inicial' WHERE id=p_order;
+  WHEN 'verify','apply','gate' THEN
+   IF v_code='' THEN RAISE EXCEPTION 'Informe o código do lacre'; END IF;
+   IF p_action='verify' AND o.status<>'aguardando_conferencia_inicial' THEN RAISE EXCEPTION 'Etapa de conferência inicial indisponível'; END IF;
+   IF p_action='apply' AND o.status NOT IN ('aguardando_lacres_inferiores','aguardando_lacres_superiores') THEN RAISE EXCEPTION 'Etapa de aplicação indisponível'; END IF;
+   IF p_action='gate' AND o.status<>'aguardando_portaria' THEN RAISE EXCEPTION 'A ordem ainda não está na portaria'; END IF;
+   IF p_action='apply' AND (v_pos IS NULL OR (o.status='aguardando_lacres_inferiores' AND v_pos NOT IN ('SAIDA_1','SAIDA_2','SAIDA_3')) OR (o.status='aguardando_lacres_superiores' AND v_pos NOT IN ('BOCA_1','BOCA_2','BOCA_3'))) THEN RAISE EXCEPTION 'Posição inválida para esta etapa'; END IF;
+   SELECT * INTO s FROM public.seals WHERE loading_order_id=p_order AND seal_number=v_code AND (p_action<>'apply' OR position=v_pos) AND (p_action<>'gate' OR position IN ('SAIDA_1','SAIDA_2','SAIDA_3'));
+   IF NOT FOUND THEN
+    UPDATE public.loading_orders SET blocked_from=status,status='bloqueado_divergencia',block_reason='Lacre divergente na etapa '||p_action WHERE id=p_order;
+    INSERT INTO public.audit_logs(loading_order_id,action,user_id,entity_type,entity_id,before_json,after_json,reason,created_at,offline_created)
+    VALUES(p_order,'divergencia',u.id,'order',p_order,v_before::text,jsonb_build_object('status','bloqueado_divergencia','etapa',p_action,'codigo_lido',v_code)::text,'Lacre divergente',v_now,0);
+    RETURN jsonb_build_object('blocked',true,'id',p_order);
+   END IF;
+   IF p_action='verify' THEN
+    UPDATE public.seals SET initial_checked=1,initial_checked_by=u.name,initial_checked_at=v_now,status='CHECKED' WHERE id=s.id;
+    SELECT count(*) INTO v_count FROM public.seals WHERE loading_order_id=p_order AND initial_checked=1;
+    IF v_count=6 THEN UPDATE public.loading_orders SET status='aguardando_checklist' WHERE id=p_order; END IF;
+   ELSIF p_action='apply' THEN
+    UPDATE public.seals SET applied=1,applied_by=u.name,applied_at=v_now,status='APPLIED' WHERE id=s.id;
+    SELECT count(*) INTO v_count FROM public.seals WHERE loading_order_id=p_order AND applied=1 AND (CASE WHEN o.status='aguardando_lacres_inferiores' THEN position IN ('SAIDA_1','SAIDA_2','SAIDA_3') ELSE position IN ('BOCA_1','BOCA_2','BOCA_3') END);
+    IF v_count=3 THEN UPDATE public.loading_orders SET status=CASE WHEN o.status='aguardando_lacres_inferiores' THEN 'aguardando_lideranca' ELSE 'aguardando_motorista' END WHERE id=p_order; END IF;
+   ELSE
+    INSERT INTO public.gate_checks(loading_order_id,position,seal_number,checked_by) VALUES(p_order,s.position,v_code,u.name) ON CONFLICT(loading_order_id,position) DO NOTHING;
+   END IF;
+  WHEN 'answer' THEN
+   IF o.status<>'aguardando_checklist' THEN RAISE EXCEPTION 'Checklist indisponível'; END IF;
+   SELECT * INTO v_item FROM public.checklist_items WHERE id=p_payload->>'itemId' AND active=1;
+   IF NOT FOUND OR p_payload->>'response' IS NULL OR p_payload->>'response' NOT IN ('sim','nao','na') THEN RAISE EXCEPTION 'Item ou resposta inválido'; END IF;
+   IF p_payload->>'response'='na' AND v_item.id<>'8' THEN RAISE EXCEPTION 'N/A não permitido neste item'; END IF;
+   IF p_payload->>'response'='nao' AND length(trim(coalesce(p_payload->>'observation','')))<5 THEN RAISE EXCEPTION 'Resposta negativa exige observação'; END IF;
+   INSERT INTO public.checklist_responses(loading_order_id,checklist_item_id,response,observation,answered_by,answered_at)
+   VALUES(p_order,v_item.id,p_payload->>'response',p_payload->>'observation',u.name,v_now)
+   ON CONFLICT(loading_order_id,checklist_item_id) DO UPDATE SET response=excluded.response,observation=excluded.observation,answered_by=excluded.answered_by,answered_at=excluded.answered_at,approved_by=NULL,approval_reason=NULL;
+   IF p_payload->>'response'='nao' THEN UPDATE public.loading_orders SET blocked_from=status,status='bloqueado_checklist',block_reason=p_payload->>'observation' WHERE id=p_order; END IF;
+  WHEN 'checklist' THEN
+   IF o.status<>'aguardando_checklist' THEN RAISE EXCEPTION 'Checklist indisponível'; END IF;
+   IF EXISTS(SELECT 1 FROM public.checklist_items i LEFT JOIN public.checklist_responses r ON r.checklist_item_id=i.id AND r.loading_order_id=p_order WHERE i.active=1 AND (r.id IS NULL OR (r.response='nao' AND r.approved_by IS NULL))) THEN RAISE EXCEPTION 'Conclua todos os itens do checklist'; END IF;
+   UPDATE public.loading_orders SET status='aguardando_lacres_inferiores',checklist_extra=coalesce(p_payload->'extras','{}'),checklist_approved_at=now(),checklist_approved_by=u.name WHERE id=p_order;
+  WHEN 'unblock' THEN
+   IF o.status='bloqueado_checklist' THEN UPDATE public.checklist_responses SET approved_by=u.name,approval_reason=v_reason WHERE loading_order_id=p_order AND response='nao' AND approved_by IS NULL; END IF;
+   UPDATE public.loading_orders SET status=blocked_from,blocked_from=NULL,block_reason=NULL WHERE id=p_order;
+  WHEN 'leadership' THEN
+   IF o.status<>'aguardando_lideranca' THEN RAISE EXCEPTION 'Aguarde a aplicação dos três lacres inferiores'; END IF;
+   IF EXISTS (SELECT 1 FROM unnest(ARRAY['trailer_confirmed','tank_confirmed','product_confirmed','lot_confirmed','line_confirmed','maneuvers_confirmed','valves_confirmed','safe_condition_confirmed','loto_removed']) k WHERE coalesce(p_payload->>k,'0') NOT IN ('1','true')) THEN RAISE EXCEPTION 'Confirme todas as condições e a retirada do LOTO'; END IF;
+   INSERT INTO public.leadership_releases(loading_order_id,leader_id,trailer_confirmed,tank_confirmed,product_confirmed,lot_confirmed,line_confirmed,maneuvers_confirmed,valves_confirmed,safe_condition_confirmed,loto_removed,observation,released_at)
+   VALUES(p_order,u.name,1,1,1,1,1,1,1,1,1,p_payload->>'observation',v_now);
+   UPDATE public.loading_orders SET status='liberado_para_carregamento' WHERE id=p_order;
+  WHEN 'start' THEN
+   IF o.status<>'liberado_para_carregamento' THEN RAISE EXCEPTION 'Carregamento ainda não liberado'; END IF;
+   UPDATE public.loading_orders SET status='em_carregamento',loading_started_at=v_now WHERE id=p_order;
+  WHEN 'finish' THEN
+   IF o.status<>'em_carregamento' OR coalesce((p_payload->>'loaded_volume_liters')::numeric,0)<=0 THEN RAISE EXCEPTION 'Carregamento inválido ou volume não informado'; END IF;
+   UPDATE public.loading_orders SET status='aguardando_lacres_superiores',loading_finished_at=v_now,loaded_volume_liters=(p_payload->>'loaded_volume_liters')::numeric,loading_occurrences=p_payload->>'occurrences',loading_observation=p_payload->>'observation' WHERE id=p_order;
+  WHEN 'driver' THEN
+   IF o.status<>'aguardando_motorista' THEN RAISE EXCEPTION 'Aguarde a aplicação dos três lacres superiores'; END IF;
+   IF trim(coalesce(p_payload->>'driver_name',''))='' OR trim(coalesce(p_payload->>'document_number',''))='' OR coalesce(p_payload->>'departure_date','')='' OR coalesce(p_payload->>'departure_time','')='' OR coalesce(p_payload->>'driver_signature_key','') NOT LIKE 'data:image/png;base64,%' OR coalesce(p_payload->>'operator_signature_key','') NOT LIKE 'data:image/png;base64,%' OR coalesce((p_payload->>'docs_received')::boolean,false)=false THEN RAISE EXCEPTION 'Identifique o motorista, confirme documentos e registre as duas assinaturas'; END IF;
+   INSERT INTO public.departures(loading_order_id,driver_name,document_type,document_number,departure_date,departure_time,driver_signature_key,operator_signature_key,created_at)
+   VALUES(p_order,p_payload->>'driver_name',p_payload->>'document_type',p_payload->>'document_number',p_payload->>'departure_date',p_payload->>'departure_time',p_payload->>'driver_signature_key',p_payload->>'operator_signature_key',v_now);
+   UPDATE public.loading_orders SET status='aguardando_portaria' WHERE id=p_order;
+  WHEN 'finalize' THEN
+   IF o.status<>'aguardando_portaria' THEN RAISE EXCEPTION 'A revisão da portaria é obrigatória'; END IF;
+   SELECT count(*) INTO v_count FROM public.gate_checks WHERE loading_order_id=p_order;
+   IF v_count<>3 THEN RAISE EXCEPTION 'Bipe os três lacres inferiores na portaria antes de finalizar'; END IF;
+   IF (SELECT count(*) FROM public.seals WHERE loading_order_id=p_order AND initial_checked=1 AND applied=1)<>6 OR NOT EXISTS(SELECT 1 FROM public.departures WHERE loading_order_id=p_order) OR NOT EXISTS(SELECT 1 FROM public.leadership_releases WHERE loading_order_id=p_order AND loto_removed=1) OR o.loading_finished_at IS NULL OR o.checklist_approved_at IS NULL THEN RAISE EXCEPTION 'Existem etapas anteriores incompletas'; END IF;
+   UPDATE public.loading_orders SET status='finalizado',finalized_at=v_now,gate_finished_at=now() WHERE id=p_order;
+  WHEN 'cancel' THEN UPDATE public.loading_orders SET status='cancelado' WHERE id=p_order;
+  ELSE RAISE EXCEPTION 'Ação não permitida';
+  END CASE;
+ END IF;
+ SELECT status INTO v_next FROM public.loading_orders WHERE id=v_id;
+ INSERT INTO public.audit_logs(loading_order_id,action,user_id,entity_type,entity_id,before_json,after_json,reason,created_at,offline_created)
+ VALUES(v_id,p_action,u.id,'order',v_id,v_before::text,jsonb_build_object('status',v_next,'perfil',u.role,'usuario',u.name,'position',v_pos)::text,nullif(v_reason,''),v_now,0);
+ RETURN jsonb_build_object('id',v_id,'status',v_next);
+END $$;
+REVOKE ALL ON FUNCTION public.tt_action(text,text,text,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.tt_action(text,text,text,jsonb) TO service_role;
+COMMIT;
+ALTER TABLE public.audit_logs ADD CONSTRAINT audit_logs_user_id_fkey FOREIGN KEY(user_id) REFERENCES public.users(id);
+CREATE INDEX audit_logs_user_idx ON public.audit_logs(user_id);

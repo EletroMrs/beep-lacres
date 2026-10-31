@@ -1,26 +1,24 @@
-export type Profile = "cadastro" | "operador" | "lideranca" | "admin" | "consulta";
+export type Profile = "portaria" | "operador" | "lideranca" | "admin" | "consulta";
 
-export type SealPosition =
-  | "SAIDA_1"
-  | "SAIDA_2"
-  | "SAIDA_3"
-  | "SAIDA_4"
-  | "BOCA_1"
-  | "BOCA_2"
-  | "BOCA_3";
+// Stable internal record keys, not physical positions or lower/upper assignments.
+export type SealPosition = "SAIDA_1" | "SAIDA_2" | "SAIDA_3" | "BOCA_1" | "BOCA_2" | "BOCA_3";
 
-export const BOTTOM_POSITIONS: SealPosition[] = ["SAIDA_1", "SAIDA_2", "SAIDA_3", "SAIDA_4"];
-export const TOP_POSITIONS: SealPosition[] = ["BOCA_1", "BOCA_2", "BOCA_3"];
-export const ALL_POSITIONS: SealPosition[] = [...BOTTOM_POSITIONS, ...TOP_POSITIONS];
+export const ALL_POSITIONS: SealPosition[] = [
+  "SAIDA_1",
+  "SAIDA_2",
+  "SAIDA_3",
+  "BOCA_1",
+  "BOCA_2",
+  "BOCA_3",
+];
 
 export const POSITION_LABELS: Record<SealPosition, string> = {
-  SAIDA_1: "Saída 1",
-  SAIDA_2: "Saída 2",
-  SAIDA_3: "Saída 3",
-  SAIDA_4: "Saída 4",
-  BOCA_1: "Boca 1",
-  BOCA_2: "Boca 2",
-  BOCA_3: "Boca 3",
+  SAIDA_1: "Lacre 1",
+  SAIDA_2: "Lacre 2",
+  SAIDA_3: "Lacre 3",
+  BOCA_1: "Lacre 4",
+  BOCA_2: "Lacre 5",
+  BOCA_3: "Lacre 6",
 };
 
 export type OrderStatus =
@@ -32,8 +30,10 @@ export type OrderStatus =
   | "aguardando_lideranca"
   | "liberado_para_carregamento"
   | "em_carregamento"
+  | "carregamento_pausado"
   | "aguardando_lacres_superiores"
   | "aguardando_motorista"
+  | "aguardando_portaria"
   | "finalizado"
   | "bloqueado_divergencia"
   | "bloqueado_checklist"
@@ -49,12 +49,14 @@ export interface ExpectedSeal {
 }
 
 export interface VerifiedSeal {
+  position?: SealPosition;
   code: string;
   verifiedAt: string;
   verifiedBy: string;
 }
 
 export interface AppliedSeal {
+  stage: "inferior" | "superior";
   position: SealPosition;
   code: string;
   appliedAt: string;
@@ -102,12 +104,25 @@ export interface LeadershipRelease {
   lotoRemovido: boolean;
   leaderName: string;
   leaderRE: string;
-  pin: string;
   observation?: string;
   releasedAt: string;
 }
 
+export type PauseReason = "almoco" | "troca_turno" | "fim_expediente" | "manutencao" | "outro";
+export interface LoadingEvent {
+  id: string;
+  sequence: number;
+  type: "inicio" | "pausa" | "retomada" | "finalizacao";
+  user: string;
+  profile: string;
+  at: string;
+  reason?: PauseReason;
+  observation?: string;
+  volumeLoaded?: number;
+  occurrences?: string;
+}
 export interface LoadingRecord {
+  events: LoadingEvent[];
   startedAt?: string;
   startedBy?: string;
   finishedAt?: string;
@@ -117,12 +132,21 @@ export interface LoadingRecord {
   observation?: string;
 }
 
+export interface SealColor {
+  id: string;
+  name: string;
+  hex: string;
+  active?: boolean;
+}
+
 export interface DriverInfo {
+  recordedAt?: string;
+  recordedBy?: string;
   name: string;
   document: string;
-  exitDate: string;
-  exitTime: string;
-  docsReceived: boolean;
+  exitDate?: string;
+  exitTime?: string;
+  docsReceived?: boolean;
   driverSignature?: string; // base64 PNG
   operatorSignature?: string;
   finalizedAt?: string;
@@ -131,6 +155,11 @@ export interface DriverInfo {
 
 export interface Order {
   id: string; // uuid
+  updatedAt?: string;
+  statusChangedAt?: string;
+  finalizedAt?: string;
+  finalizedBy?: string;
+  sealColor?: SealColor;
   code: string; // CAR-2026-000042
   createdAt: string;
   createdBy: string;
@@ -155,6 +184,10 @@ export interface Order {
   loading: LoadingRecord;
   driver?: DriverInfo;
   blockReason?: string;
+  blockType?: string;
+  blockedFrom?: OrderStatus;
+  gateChecks: { position: SealPosition; code: string; checkedBy: string; checkedAt: string }[];
+  gateFinishedAt?: string;
 }
 
 export interface AuditEvent {
@@ -172,8 +205,17 @@ export interface AuditEvent {
 }
 
 export interface User {
+  active: boolean;
   id: string;
   name: string;
-  re: string;
+  username: string;
   profile: Profile;
+}
+
+export interface MasterData {
+  id: string;
+  category: "transportadora" | "destino" | "tanque" | "produto";
+  name: string;
+  code?: string;
+  active: boolean;
 }

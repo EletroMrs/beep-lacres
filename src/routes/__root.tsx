@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AuthGate } from "../components/AuthGate";
 import { ProfileProvider } from "../context/ProfileContext";
 import { seedIfNeeded } from "../services/seed";
 import { Toaster } from "sonner";
@@ -21,7 +22,10 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <p className="mt-2 text-sm text-muted-foreground">Página não encontrada.</p>
-        <Link to="/" className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">
+        <Link
+          to="/"
+          className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
+        >
           Voltar ao painel
         </Link>
       </div>
@@ -29,7 +33,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
@@ -38,7 +42,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold">Algo deu errado</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {error instanceof Error ? error.message : "Erro inesperado"}
+        </p>
         <div className="mt-4 flex justify-center gap-2">
           <button
             onClick={() => {
@@ -49,7 +55,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           >
             Tentar novamente
           </button>
-          <a href="/" className="rounded-md border border-input px-4 py-2 text-sm">Início</a>
+          <a href="/" className="rounded-md border border-input px-4 py-2 text-sm">
+            Início
+          </a>
         </div>
       </div>
     </div>
@@ -62,9 +70,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Controle de Lacres" },
-      { name: "description", content: "Sistema de validação e rastreabilidade dos lacres de carretas-tanque." },
+      {
+        name: "description",
+        content: "Sistema de validação e rastreabilidade dos lacres de carretas-tanque.",
+      },
       { property: "og:title", content: "Controle de Lacres" },
-      { property: "og:description", content: "Validação eletrônica independente dos lacres e checklist de carregamento." },
+      {
+        property: "og:description",
+        content: "Validação eletrônica independente dos lacres e checklist de carregamento.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/favicon.png" },
       { property: "og:site_name", content: "Controle de Lacres" },
@@ -105,7 +119,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ProfileProvider>
-        <Outlet />
+        <AuthGate>
+          <Outlet />
+        </AuthGate>
         <Toaster richColors position="top-right" theme="dark" />
       </ProfileProvider>
     </QueryClientProvider>

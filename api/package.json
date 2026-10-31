@@ -5,11 +5,10 @@
   "scripts": {
     "dev": "wrangler dev --config wrangler.toml",
     "deploy": "wrangler deploy --config wrangler.toml",
-    "db:init": "wrangler d1 execute DB --local --file=./schema.sql",
-    "db:init:remote": "wrangler d1 execute DB --remote --file=./schema.sql"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1",
+    "@supabase/supabase-js": "2.49.1",
     "hono": "^4.6.1"
   },
   "devDependencies": {

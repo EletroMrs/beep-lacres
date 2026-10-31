@@ -1,146 +1,301 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ShieldAlert, CalendarCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { answerChecklist, approveChecklistException, finalizeChecklist, getOrder } from "@/services/api";
+import { DateInput } from "@/components/DateInput";
+import {
+  answerChecklist,
+  unblock,
+  finalizeChecklist,
+  getOrder,
+  saveHygieneDate,
+} from "@/services/api";
+import { addCalendarMonths, formatDate, hygieneState, todayISO } from "@/lib/dates";
 import type { ChecklistAnswer, Order } from "@/types/domain";
 import { DEFAULT_CHECKLIST } from "@/config/status";
 import { useActor } from "@/context/ProfileContext";
-import { ShieldAlert } from "lucide-react";
-
 export const Route = createFileRoute("/orders/$id/checklist")({
-  head: () => ({ meta: [{ title: "Checklist da Carreta" }] }),
+  head: () => ({ meta: [{ title: "Checklist da carreta" }] }),
   component: ChecklistPage,
 });
-
+const emptyExtras = {
+  inmetroInspection: "",
+  inmetroDate: "",
+  inmetroNext: "",
+  hygieneCertDate: "",
+  hygieneCertValidity: "",
+};
 function ChecklistPage() {
   const { id } = Route.useParams();
   const nav = useNavigate();
   const actor = useActor();
-  const [order, setOrder] = useState<Order | null>(null);
-  const [extras, setExtras] = useState({ inmetroInspection: "", inmetroDate: "", inmetroNext: "", hygieneCertDate: "", hygieneCertValidity: "" });
-
-  const refresh = () => getOrder(id).then((o) => { if (o) { setOrder(o); if (o.checklist) setExtras({ inmetroInspection: o.checklist.inmetroInspection ?? "", inmetroDate: o.checklist.inmetroDate ?? "", inmetroNext: o.checklist.inmetroNext ?? "", hygieneCertDate: o.checklist.hygieneCertDate ?? "", hygieneCertValidity: o.checklist.hygieneCertValidity ?? "" }); } });
-  useEffect(() => { void refresh(); }, [id]);
-  if (!order) return <AppShell><div>Carregando...</div></AppShell>;
-
-  async function answer(itemId: string, ans: ChecklistAnswer, obs?: string) {
+  const [order, setOrder] = useState<Order | null>(null),
+    [extras, setExtras] = useState(emptyExtras),
+    [busy, setBusy] = useState(false),
+    [certificateBusy, setCertificateBusy] = useState(false),
+    [error, setError] = useState("");
+  const hydrated = useRef("");
+  const refresh = useCallback(async () => {
+    const o = await getOrder(id);
+    setOrder(o);
+    if (hydrated.current !== id) {
+      hydrated.current = id;
+      setExtras({
+        ...emptyExtras,
+        ...Object.fromEntries(
+          Object.keys(emptyExtras).map((key) => [
+            key,
+            o.checklist[key as keyof typeof emptyExtras] || "",
+          ]),
+        ),
+      });
+    }
+    return o;
+  }, [id]);
+  useEffect(() => {
+    void refresh().catch((e) => setError(e.message));
+  }, [refresh]);
+  if (!order)
+    return (
+      <AppShell>
+        <div className="notice">{error || "Carregando checklist…"}</div>
+      </AppShell>
+    );
+  const allowed =
+    order.status === "aguardando_checklist" && ["admin", "operador"].includes(actor.profile);
+  const state = hygieneState(extras.hygieneCertDate);
+  const due = addCalendarMonths(extras.hygieneCertDate);
+  async function answer(itemId: string, answer: ChecklistAnswer, observation?: string) {
     try {
-      await answerChecklist(id, itemId, ans, obs, actor);
+      setOrder(await answerChecklist(id, itemId, answer, observation, actor));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro");
       await refresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Erro"); }
+    }
   }
-
-  async function approveEx(itemId: string) {
+  async function certificate(date: string) {
+    if (!allowed || certificateBusy) return;
+    setCertificateBusy(true);
     try {
-      await approveChecklistException(id, itemId, actor);
-      toast.success("Exceção aprovada");
+      const result = await saveHygieneDate(id, date);
+      setOrder(result);
+      setExtras((current) => ({
+        ...current,
+        hygieneCertDate: date,
+        hygieneCertValidity: result.checklist.hygieneCertValidity || addCalendarMonths(date),
+      }));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro");
       await refresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Erro"); }
+    } finally {
+      setCertificateBusy(false);
+    }
   }
-
+  async function approve() {
+    const reason = prompt("Justificativa obrigatória para desbloqueio:");
+    if (!reason?.trim()) return;
+    try {
+      setOrder(await unblock(id, "aguardando_checklist", reason, actor));
+      toast.success("Desbloqueio registrado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro");
+    }
+  }
   async function finalize() {
+    if (busy || certificateBusy) return;
+    if (state !== "valid")
+      return toast.error("Informe uma data válida de higienização, com menos de três meses.");
+    setBusy(true);
     try {
-      await finalizeChecklist(id, extras, actor);
+      await finalizeChecklist(id, { ...extras, hygieneCertValidity: due }, actor);
       toast.success("Checklist aprovado");
-      nav({ to: "/orders/$id/bottom", params: { id } });
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Erro"); }
+      await nav({ to: "/orders/$id/bottom", params: { id } });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro");
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
   }
-
-  const inputCls = "rounded-md border border-panel-border bg-background px-3 py-2.5 text-sm focus:border-brand focus:outline-none";
-
+  const complete = DEFAULT_CHECKLIST.every((item) =>
+    order.checklist.responses.some(
+      (r) => r.itemId === item.id && (r.answer !== "nao" || r.exceptionApprovedBy),
+    ),
+  );
   return (
     <AppShell>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-panel-border pb-4">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="font-mono text-sm text-brand">{order.code}</div>
-          <h1 className="text-2xl font-bold tracking-tight">Checklist da carreta</h1>
+          <span className="eyebrow">INSPEÇÃO DA CARRETA</span>
+          <h1 className="mt-2 font-semibold">Checklist da carreta</h1>
+          <p className="page-description">
+            {order.code} · {order.placa}
+          </p>
         </div>
-        <div className="self-start sm:self-auto">
-          <StatusBadge status={order.status} />
-        </div>
+        <StatusBadge status={order.status} />
       </div>
-
       {order.status === "bloqueado_checklist" && (
-        <div className="mb-4 flex items-center gap-2 rounded-md border border-danger bg-danger/10 p-3 text-danger">
-          <ShieldAlert size={18} /> {order.blockReason}. Somente a liderança pode aprovar a exceção.
+        <div className="block-notice mb-5">
+          <ShieldAlert size={20} />
+          <p className="text-sm">
+            {order.blockReason}. Solicite a análise do administrador em Cadastros.
+          </p>
         </div>
       )}
-
-      <div className="rounded-lg border border-panel-border bg-panel p-4">
-        <div className="space-y-2">
-          {DEFAULT_CHECKLIST.map((item, idx) => {
-            const resp = order.checklist.responses.find((r) => r.itemId === item.id);
-            const isNo = resp?.answer === "nao" && !resp.exceptionApprovedBy;
+      <section className="panel mb-5">
+        <div className="flex items-center gap-3 mb-5">
+          <span className="section-icon">
+            <CalendarCheck size={23} />
+          </span>
+          <div>
+            <h2 className="font-medium">Inspeção e higienização</h2>
+            <p className="page-description">
+              Datas no formato DD/MM/YYYY. O certificado vale por três meses de calendário.
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <label className="field-label">
+            Nº inspeção Inmetro
+            <input
+              className="form-input mt-2"
+              disabled={!allowed || busy}
+              value={extras.inmetroInspection}
+              onChange={(e) => setExtras({ ...extras, inmetroInspection: e.target.value })}
+            />
+          </label>
+          <label className="field-label">
+            Data da inspeção
+            <DateInput
+              className="form-input mt-2"
+              disabled={!allowed || busy}
+              value={extras.inmetroDate}
+              onChange={(value) => setExtras({ ...extras, inmetroDate: value })}
+            />
+          </label>
+          <label className="field-label">
+            Próxima inspeção
+            <DateInput
+              className="form-input mt-2"
+              disabled={!allowed || busy}
+              value={extras.inmetroNext}
+              onChange={(value) => setExtras({ ...extras, inmetroNext: value })}
+            />
+          </label>
+          <label className="field-label">
+            Data do certificado de higienização
+            <DateInput
+              required
+              max={todayISO()}
+              className="form-input mt-2"
+              disabled={!allowed || busy || certificateBusy}
+              value={extras.hygieneCertDate}
+              onChange={(value) =>
+                setExtras((current) => ({
+                  ...current,
+                  hygieneCertDate: value,
+                  hygieneCertValidity: addCalendarMonths(value),
+                }))
+              }
+              onComplete={(date) => void certificate(date)}
+            />
+          </label>
+          <label className="field-label">
+            Próxima higienização
+            <DateInput className="form-input mt-2" readOnly value={due} />
+            <span className="mt-2 block text-[11px] text-muted-foreground">
+              Calculada automaticamente: última higienização + 3 meses.
+            </span>
+          </label>
+          <div className="self-center text-sm">
+            {certificateBusy ? (
+              <span className="text-brand">Validando certificado…</span>
+            ) : state === "expired" ? (
+              <p role="alert" className="text-danger">
+                Certificado vencido em {formatDate(due)}. A ordem deve ser revisada pelo
+                administrador.
+              </p>
+            ) : state === "valid" ? (
+              <p className="text-success">
+                Certificado dentro do prazo. Próxima higienização: {formatDate(due)}.
+              </p>
+            ) : (
+              <p className="text-muted-foreground">
+                Informe a última higienização para calcular o vencimento.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+      <section className="panel">
+        <h2 className="font-medium mb-5">Condições de carregamento</h2>
+        <div className="space-y-3">
+          {DEFAULT_CHECKLIST.map((item, index) => {
+            const response = order.checklist.responses.find((r) => r.itemId === item.id),
+              negative = response?.answer === "nao" && !response.exceptionApprovedBy;
             return (
-              <div key={item.id} className={`rounded border p-3.5 ${isNo ? "border-danger bg-danger/5" : "border-panel-border bg-panel-elev"}`}>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-2 flex-1">
-                    <span className="text-xs text-muted-foreground mt-0.5">{idx + 1}.</span>
-                    <span className="text-sm font-medium">{item.label}</span>
-                  </div>
-                  <div className="flex gap-1.5 self-end sm:self-auto">
-                    {(["sim", "nao", ...(item.allowNA ? ["na"] : [])] as ChecklistAnswer[]).map((a) => (
-                      <button
-                        key={a}
-                        onClick={() => {
-                          if (a === "nao") {
-                            const obs = prompt("Descreva a observação para resposta 'Não':");
-                            if (obs) void answer(item.id, "nao", obs);
-                          } else void answer(item.id, a);
-                        }}
-                        className={`rounded px-4 py-2 text-xs font-semibold transition active:scale-95 ${
-                          resp?.answer === a
-                            ? a === "sim" ? "bg-success text-background" : a === "nao" ? "bg-danger text-white" : "bg-warn text-background"
-                            : "bg-panel text-muted-foreground hover:bg-brand/20"
-                        }`}
-                      >
-                        {a === "sim" ? "Sim" : a === "nao" ? "Não" : "N/A"}
-                      </button>
-                    ))}
+              <div
+                key={item.id}
+                className={`rounded-xl border p-4 ${negative ? "border-danger bg-danger/5" : "border-panel-border bg-panel-elev/40"}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm">
+                    <span className="text-muted-foreground mr-2">{index + 1}.</span>
+                    {item.label}
+                  </p>
+                  <div className="flex gap-2">
+                    {(["sim", "nao", ...(item.allowNA ? ["na"] : [])] as ChecklistAnswer[]).map(
+                      (value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          disabled={!allowed || busy || certificateBusy}
+                          className={`rounded-lg px-4 py-2 text-xs font-semibold ${response?.answer === value ? (value === "sim" ? "bg-success text-background" : value === "nao" ? "bg-danger text-white" : "bg-warn text-background") : "bg-panel text-muted-foreground"}`}
+                          onClick={() => {
+                            if (value === "nao") {
+                              const note = prompt("Descreva a observação para resposta 'Não':");
+                              if (note) void answer(item.id, value, note);
+                            } else void answer(item.id, value);
+                          }}
+                        >
+                          {value === "sim" ? "Sim" : value === "nao" ? "Não" : "N/A"}
+                        </button>
+                      ),
+                    )}
                   </div>
                 </div>
-                {resp?.observation && <div className="mt-1 text-xs text-muted-foreground">Obs.: {resp.observation}</div>}
-                {isNo && (actor.profile === "lideranca" || actor.profile === "admin") && (
-                  <button onClick={() => approveEx(item.id)} className="mt-2 rounded bg-warn px-3 py-1 text-xs font-medium text-background">
-                    Aprovar exceção (liderança)
+                {response?.observation && (
+                  <p className="mt-2 text-xs text-muted-foreground">{response.observation}</p>
+                )}
+                {negative && actor.profile === "admin" && order.blockType !== "hygiene_expired" && (
+                  <button
+                    type="button"
+                    onClick={() => void approve()}
+                    className="secondary-button mt-3 text-warn"
+                  >
+                    Desbloquear com justificativa
                   </button>
                 )}
-                {resp?.exceptionApprovedBy && (
-                  <div className="mt-1 text-xs text-warn">Exceção aprovada por {resp.exceptionApprovedBy}</div>
+                {response?.exceptionApprovedBy && (
+                  <p className="mt-2 text-xs text-warn">
+                    Exceção aprovada por {response.exceptionApprovedBy}
+                  </p>
                 )}
               </div>
             );
           })}
         </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-panel-border pt-4 md:grid-cols-3">
-          <label className="text-xs">Nº Inspeção Inmetro
-            <input className={inputCls + " mt-1 w-full"} value={extras.inmetroInspection} onChange={(e) => setExtras({ ...extras, inmetroInspection: e.target.value })} />
-          </label>
-          <label className="text-xs">Data da inspeção
-            <input type="date" className={inputCls + " mt-1 w-full"} value={extras.inmetroDate} onChange={(e) => setExtras({ ...extras, inmetroDate: e.target.value })} />
-          </label>
-          <label className="text-xs">Próxima inspeção
-            <input type="date" className={inputCls + " mt-1 w-full"} value={extras.inmetroNext} onChange={(e) => setExtras({ ...extras, inmetroNext: e.target.value })} />
-          </label>
-          <label className="text-xs">Data cert. higienização
-            <input type="date" className={inputCls + " mt-1 w-full"} value={extras.hygieneCertDate} onChange={(e) => setExtras({ ...extras, hygieneCertDate: e.target.value })} />
-          </label>
-          <label className="text-xs">Validade cert. higienização
-            <input type="date" className={inputCls + " mt-1 w-full"} value={extras.hygieneCertValidity} onChange={(e) => setExtras({ ...extras, hygieneCertValidity: e.target.value })} />
-          </label>
-        </div>
-
         <button
-          onClick={finalize}
-          className="mt-4 w-full rounded-md bg-success px-4 py-3 font-medium text-background hover:bg-success/90 disabled:opacity-40"
-          disabled={order.status === "bloqueado_checklist"}
+          type="button"
+          disabled={!allowed || busy || certificateBusy || !complete || state !== "valid"}
+          onClick={() => void finalize()}
+          className="primary-button mt-6 w-full"
         >
-          Aprovar checklist e prosseguir para lacres inferiores
+          {busy ? "Salvando…" : "Aprovar checklist e prosseguir para lacres inferiores"}
         </button>
-      </div>
+      </section>
     </AppShell>
   );
 }

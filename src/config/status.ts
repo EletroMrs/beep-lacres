@@ -9,8 +9,10 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   aguardando_lideranca: "Aguardando liderança",
   liberado_para_carregamento: "Liberado para carregamento",
   em_carregamento: "Em carregamento",
+  carregamento_pausado: "Carregamento pausado",
   aguardando_lacres_superiores: "Aguardando lacres superiores",
-  aguardando_motorista: "Aguardando motorista",
+  aguardando_motorista: "Motorista e portaria",
+  aguardando_portaria: "Motorista e portaria",
   finalizado: "Finalizado",
   bloqueado_divergencia: "Bloqueado por divergência",
   bloqueado_checklist: "Bloqueado por checklist",
@@ -26,8 +28,10 @@ export const STATUS_TONES: Record<OrderStatus, "muted" | "info" | "warn" | "succ
   aguardando_lideranca: "warn",
   liberado_para_carregamento: "success",
   em_carregamento: "warn",
+  carregamento_pausado: "warn",
   aguardando_lacres_superiores: "info",
   aguardando_motorista: "info",
+  aguardando_portaria: "warn",
   finalizado: "success",
   bloqueado_divergencia: "danger",
   bloqueado_checklist: "danger",
@@ -44,15 +48,15 @@ export const STATUS_FLOW: OrderStatus[] = [
   "liberado_para_carregamento",
   "em_carregamento",
   "aguardando_lacres_superiores",
-  "aguardando_motorista",
+  "aguardando_portaria",
   "finalizado",
 ];
 
 export const PROFILE_LABELS: Record<Profile, string> = {
-  cadastro: "Cadastro / Expedição",
+  portaria: "Portaria",
   operador: "Operador",
   lideranca: "Liderança",
-  admin: "Administrador",
+  admin: "Administrador / Supervisor",
   consulta: "Consulta / Auditoria",
 };
 
@@ -70,3 +74,17 @@ export const DEFAULT_CHECKLIST = [
   { id: "11", label: "Os registros de saída estão fechados" },
   { id: "12", label: "A carreta está em condições de ser carregada" },
 ];
+
+export const PAUSE_REASONS = {
+  almoco: "Almoço",
+  troca_turno: "Troca de turno",
+  fim_expediente: "Fim de expediente",
+  manutencao: "Manutenção",
+  outro: "Outro motivo",
+} as const;
+export const LOADING_EVENT_LABELS = {
+  inicio: "Início do carregamento",
+  pausa: "Pausa",
+  retomada: "Retomada do carregamento",
+  finalizacao: "Fim do carregamento",
+} as const;

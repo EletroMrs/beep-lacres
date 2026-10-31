@@ -1,186 +1,259 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, X, Camera } from "lucide-react";
+import { Check, X, Camera, LoaderCircle, ScanLine } from "lucide-react";
 import { normalizeSeal } from "@/services/api";
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
-
+export type ScanSource = "KEYBOARD" | "CAMERA";
 interface Props {
-  onScan: (code: string, manual: boolean, justification?: string) => Promise<void> | void;
+  onScan: (code: string, source: ScanSource) => Promise<void> | void;
   placeholder?: string;
   disabled?: boolean;
-  requireJustificationOnManual?: boolean;
+  confirmBeforeSave?: boolean;
   autoFocus?: boolean;
 }
-
 function beep(ok: boolean) {
   try {
-    // Vibração háptica no mobile
-    if ("vibrate" in navigator) {
-      navigator.vibrate(ok ? [60] : [80, 60, 80]);
-    }
-    // Som de bip via Web Audio
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = ok ? 880 : 220;
-    o.connect(g);
-    g.connect(ctx.destination);
-    g.gain.value = 0.05;
-    o.start();
+    if ("vibrate" in navigator) navigator.vibrate(ok ? [60] : [80, 60, 80]);
+    const Audio =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Audio(),
+      osc = ctx.createOscillator(),
+      gain = ctx.createGain();
+    osc.frequency.value = ok ? 880 : 220;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.value = 0.05;
+    osc.start();
     setTimeout(() => {
-      o.stop();
-      ctx.close();
+      osc.stop();
+      void ctx.close();
     }, 150);
   } catch {
-    // ignore — silently fails on browsers that block audio
+    /* Audio is optional on devices that block it. */
   }
 }
-
-export function SealScanner({ onScan, placeholder = "Bipe ou digite o número do lacre", disabled, requireJustificationOnManual = true, autoFocus = true }: Props) {
-  const [value, setValue] = useState("");
-  const [justification, setJustification] = useState("");
-  const [flash, setFlash] = useState<null | "ok" | "err">(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [manualMode, setManualMode] = useState(false);
-  const [showCamera, setShowCamera] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  const lastKeyRef = useRef<number>(0);
-
+export function SealScanner({
+  onScan,
+  placeholder = "Bipe ou digite o número do lacre",
+  disabled,
+  confirmBeforeSave = false,
+  autoFocus = true,
+}: Props) {
+  const [value, setValue] = useState(""),
+    [flash, setFlash] = useState<null | "ok" | "err">(null),
+    [error, setError] = useState<string | null>(null),
+    [camera, setCamera] = useState(false),
+    [saving, setSaving] = useState(false);
+  const [candidate, setCandidate] = useState<{ code: string; source: ScanSource } | null>(null);
+  const candidateRef = useRef<typeof candidate>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null),
+    dialog = useRef<HTMLDialogElement>(null),
+    savingRef = useRef(false);
+  const focus = () => requestAnimationFrame(() => input.current?.focus());
   useEffect(() => {
-    if (autoFocus && !disabled) ref.current?.focus();
+    if (autoFocus && !disabled) input.current?.focus();
   }, [autoFocus, disabled]);
-
   useEffect(() => {
     if (!flash) return;
-    const t = setTimeout(() => setFlash(null), 800);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setFlash(null), 1200);
+    return () => clearTimeout(timer);
   }, [flash]);
-
-  async function submit(rawFromEnter: boolean) {
-    const code = normalizeSeal(value);
-    if (!code) return;
-    const fromScanner = rawFromEnter && Date.now() - lastKeyRef.current < 50 && !manualMode;
-    const manual = !fromScanner;
-    if (manual && requireJustificationOnManual && !justification.trim()) {
-      setErrorMsg("Digitação manual exige justificativa.");
-      setFlash("err");
-      beep(false);
-      return;
+  useEffect(() => {
+    if (candidate && !dialog.current?.open) {
+      dialog.current?.showModal();
+      confirmButton.current?.focus();
     }
+  }, [candidate]);
+  function cancel() {
+    if (savingRef.current) return;
+    candidateRef.current = null;
+    setCandidate(null);
+    setError(null);
+    focus();
+  }
+  async function commit(code: string, source: ScanSource) {
+    if (disabled || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setFlash(null);
+    setError(null);
     try {
-      await onScan(code, manual, manual ? justification : undefined);
+      await onScan(code, source);
       setFlash("ok");
       beep(true);
       setValue("");
-      setJustification("");
-      setErrorMsg(null);
-      setManualMode(false);
-      ref.current?.focus();
+      candidateRef.current = null;
+      setCandidate(null);
     } catch (e) {
       setFlash("err");
       beep(false);
-      setErrorMsg(e instanceof Error ? e.message : "Erro");
+      setError(e instanceof Error ? e.message : "Não foi possível validar o lacre.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+      focus();
     }
   }
-
-  async function handleCameraScan(code: string) {
-    try {
-      await onScan(code, false); // Leitura ótica por câmera
-      setFlash("ok");
-      beep(true);
-      setValue("");
-      setJustification("");
-      setErrorMsg(null);
-      setManualMode(false);
-    } catch (e) {
-      setFlash("err");
-      beep(false);
-      setErrorMsg(e instanceof Error ? e.message : "Erro");
-    }
+  function read(raw: string, source: ScanSource) {
+    const code = normalizeSeal(raw);
+    if (!code || disabled || savingRef.current || candidateRef.current) return;
+    setValue(code);
+    setError(null);
+    setFlash(null);
+    if (confirmBeforeSave) {
+      const next = { code, source };
+      candidateRef.current = next;
+      setCandidate(next);
+    } else void commit(code, source);
   }
-
   return (
     <div
-      className={`rounded-lg border-2 p-4 transition ${
-        flash === "ok"
-          ? "border-success bg-success/10"
-          : flash === "err"
-            ? "border-danger bg-danger/10"
-            : "border-panel-border bg-panel-elev"
-      }`}
+      aria-busy={saving}
+      className={`rounded-xl border-2 p-4 transition ${flash === "ok" ? "border-success bg-success/10" : flash === "err" ? "border-danger bg-danger/10" : "border-panel-border bg-panel-elev"}`}
     >
-      {/* Linha 1: ícone câmera + campo de entrada */}
       <div className="flex items-stretch gap-2">
         <button
           type="button"
-          disabled={disabled}
-          onClick={() => setShowCamera(!showCamera)}
-          title="Usar Câmera"
-          className={`shrink-0 rounded-md p-3 transition border ${
-            showCamera
-              ? "bg-brand text-brand-foreground border-brand"
-              : "bg-background hover:bg-panel border-panel-border text-muted-foreground hover:text-foreground"
-          }`}
+          disabled={disabled || saving || !!candidate}
+          onClick={() => setCamera(!camera)}
+          aria-label="Usar câmera"
+          title="Usar câmera"
+          className={`shrink-0 rounded-lg p-3 border ${camera ? "bg-brand text-brand-foreground border-brand" : "bg-background hover:bg-panel border-panel-border text-muted-foreground"}`}
         >
           <Camera size={20} />
         </button>
-
         <input
-          ref={ref}
+          ref={input}
+          aria-label="Número do lacre"
           value={value}
-          disabled={disabled}
+          disabled={disabled || saving || !!candidate}
+          onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
-            lastKeyRef.current = Date.now();
-            if (e.key === "Enter") {
+            if ((e.key === "Enter" || e.key === "Tab") && value.trim()) {
               e.preventDefault();
-              void submit(true);
+              if (!e.repeat) read(value, "KEYBOARD");
             }
           }}
-          onChange={(e) => setValue(e.target.value)}
           placeholder={placeholder}
-          className="min-w-0 flex-1 rounded-md border border-panel-border bg-background px-3 py-3 font-mono text-base tracking-widest text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-panel-border bg-background px-3 py-3 font-mono text-base tracking-widest text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none"
         />
       </div>
-
-      {/* Linha 2: botão Confirmar — sempre largura total */}
       <button
         type="button"
-        disabled={disabled}
-        onClick={() => {
-          setManualMode(true);
-          void submit(false);
-        }}
-        className="mt-2 w-full rounded-md bg-brand px-4 py-3 text-sm font-semibold text-brand-foreground hover:bg-brand/90 active:scale-[0.98] disabled:opacity-50 transition-all"
+        disabled={disabled || saving || !!candidate || !value.trim()}
+        onClick={() => read(value, "KEYBOARD")}
+        className="mt-3 w-full primary-button disabled:opacity-50"
       >
-        Confirmar
+        {saving ? (
+          <>
+            <LoaderCircle size={16} className="animate-spin" />
+            Validando lacre…
+          </>
+        ) : confirmBeforeSave ? (
+          "Registrar lacre"
+        ) : (
+          "Validar lacre"
+        )}
       </button>
-
-      {showCamera && (
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        {confirmBeforeSave
+          ? "Enter, Tab ou câmera abrem a confirmação do número."
+          : "Enter, Tab ou câmera validam o lacre automaticamente."}
+      </p>
+      {camera && (
         <CameraBarcodeScanner
           onScan={(code) => {
-            setShowCamera(false);
-            void handleCameraScan(code);
+            setCamera(false);
+            read(code, "CAMERA");
           }}
-          onClose={() => setShowCamera(false)}
-        />
-      )}
-
-      {(manualMode || value.length > 0) && requireJustificationOnManual && (
-        <input
-          value={justification}
-          onChange={(e) => setJustification(e.target.value)}
-          placeholder="Justificativa (obrigatória se digitação manual)"
-          className="mt-3 w-full rounded-md border border-panel-border bg-background px-3 py-2 text-sm text-foreground"
+          onClose={() => {
+            setCamera(false);
+            focus();
+          }}
         />
       )}
       {flash === "ok" && (
-        <div className="mt-2 flex items-center gap-1 text-sm text-success">
-          <Check size={16} /> Lacre conferido
+        <div role="status" className="mt-3 flex items-center gap-2 text-sm text-success">
+          <Check size={16} />
+          {confirmBeforeSave ? "Lacre cadastrado" : "Lacre validado"}
         </div>
       )}
-      {flash === "err" && errorMsg && (
-        <div className="mt-2 flex items-center gap-1 text-sm text-danger">
-          <X size={16} /> {errorMsg}
+      {error && !candidate && (
+        <div role="alert" className="mt-3 flex items-center gap-2 text-sm text-danger">
+          <X size={16} />
+          {error}
         </div>
+      )}
+      {candidate && (
+        <dialog
+          ref={dialog}
+          className="user-login-dialog seal-confirm-dialog"
+          aria-labelledby="seal-confirm-title"
+          onCancel={(e) => {
+            e.preventDefault();
+            cancel();
+          }}
+          onKeyDown={(e) => {
+            if (e.repeat && e.key === "Enter") e.preventDefault();
+          }}
+        >
+          <div className="login-popup-content">
+            <div className="flex items-start justify-between">
+              <span className="section-icon">
+                <ScanLine size={25} />
+              </span>
+              <button
+                type="button"
+                disabled={saving}
+                aria-label="Fechar confirmação"
+                onClick={cancel}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <h2 id="seal-confirm-title" className="mt-5 text-xl font-semibold">
+              Registrar este lacre?
+            </h2>
+            <p className="page-description">
+              Confira o número antes de confirmar o cadastro na ordem.
+            </p>
+            <div className="seal-confirm-number" aria-label="Lacre a registrar">
+              {candidate.code}
+            </div>
+            {error && (
+              <p role="alert" className="mt-4 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={cancel}
+                className="secondary-button flex-1"
+              >
+                Corrigir
+              </button>
+              <button
+                ref={confirmButton}
+                type="button"
+                disabled={saving || disabled}
+                onClick={() => void commit(candidate.code, candidate.source)}
+                className="primary-button flex-1"
+              >
+                {saving ? (
+                  <>
+                    <LoaderCircle size={16} className="animate-spin" />
+                    Salvando…
+                  </>
+                ) : (
+                  "Sim, salvar lacre"
+                )}
+              </button>
+            </div>
+          </div>
+        </dialog>
       )}
     </div>
   );

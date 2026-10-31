@@ -1,14 +1,18 @@
+import { loadOrder, publishOrder, invalidateOrder } from "./orderCache";
 import type {
   Order,
   OrderStatus,
-  ExpectedSeal,
   SealPosition,
   Profile,
   ChecklistAnswer,
   LeadershipRelease,
   DriverInfo,
+  User,
+  MasterData,
+  AuditEvent,
+  PauseReason,
+  SealColor,
 } from "@/types/domain";
-import { ALL_POSITIONS, BOTTOM_POSITIONS, TOP_POSITIONS } from "@/types/domain";
 
 export const normalizeSeal = (v: string) => v.trim().toUpperCase().replace(/\s+/g, "");
 
@@ -16,47 +20,84 @@ const getApiBase = () => {
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL;
   }
-  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  if (typeof window === "undefined") {
+    return "/api/v1";
+  }
+  const isLocal =
+    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   if (isLocal) {
     return "http://localhost:8787/api/v1";
   }
-  if (window.location.hostname === "controle-lacres.marcossoarescv.workers.dev") {
-    return "https://controle-lacres-api.marcossoarescv.workers.dev/api/v1";
-  }
-  // Se estiver em produção e o usuário não definiu VITE_API_URL na build do Pages/Vercel,
-  // tentamos assumir caminhos relativos de proxy reverso.
   return "/api/v1";
 };
 
 const API_BASE = getApiBase();
 
-async function request(path: string, options?: RequestInit) {
-  const url = `${API_BASE}${path}`;
-  const response = await fetch(url, {
+let masterApproval: Promise<string | null> | null = null;
+function askMasterPassword(): Promise<string | null> {
+  if (!masterApproval)
+    masterApproval = new Promise<string | null>((resolve) => {
+      window.dispatchEvent(new CustomEvent("lacres:master-request", { detail: { resolve } }));
+    }).finally(() => {
+      masterApproval = null;
+    });
+  return masterApproval;
+}
+
+export async function request(path: string, options?: RequestInit, retry = true): Promise<any> {
+  const session = typeof window !== "undefined" ? sessionStorage.getItem("lacres.session") : null;
+  const master = typeof window !== "undefined" ? sessionStorage.getItem("lacres.master") : null;
+  const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      ...(options?.headers || {}),
+      ...(session ? { Authorization: `Bearer ${session}` } : {}),
+      ...(master ? { "X-Master-Token": master } : {}),
+      ...options?.headers,
     },
   });
   const json = await response.json();
-  if (!json.success) {
-    throw new Error(json.error || "Erro na requisição");
+  if (json.code === "MASTER_REQUIRED" && retry) {
+    const pin = await askMasterPassword();
+    if (!pin) throw new Error("Ação cancelada. A senha mestra é obrigatória.");
+    const unlocked = await request(
+      "/auth/unlock",
+      { method: "POST", body: JSON.stringify({ pin }) },
+      false,
+    );
+    sessionStorage.setItem("lacres.master", unlocked.token);
+    return request(path, options, false);
   }
-  return json.data || json;
+  if (
+    json.code === "LOGIN_REQUIRED" &&
+    typeof window !== "undefined" &&
+    session === sessionStorage.getItem("lacres.session")
+  )
+    window.dispatchEvent(new Event("lacres:session-expired"));
+  const mutation =
+    options?.method && options.method !== "GET" && /^\/loading-orders(?:\/|$)/.test(path);
+  if (mutation && typeof window !== "undefined") {
+    const scope = session || "guest";
+    if (json.data?.order) publishOrder(json.data.order, scope);
+    else {
+      const id = json.data?.id || path.match(/^\/loading-orders\/([^/]+)/)?.[1];
+      if (id) invalidateOrder(id, scope);
+    }
+  }
+  if (!response.ok || !json.success) throw new Error(json.error || "Erro na requisição");
+  return json.data ?? json;
 }
 
-export async function listOrders(): Promise<Order[]> {
-  return request("/loading-orders");
+export async function listOrders(activeOnly = false): Promise<Order[]> {
+  return request(`/loading-orders${activeOnly ? "?active=true" : ""}`);
 }
 
 export async function getOrder(id: string): Promise<Order> {
-  return request(`/loading-orders/${id}`);
+  return loadOrder(id, () => request(`/loading-orders/${id}`));
 }
 
-export async function listEvents(orderId?: string) {
-  // Auditoria simulada para não quebrar a tela de histórico
-  return [];
+export async function listEvents(orderId?: string): Promise<AuditEvent[]> {
+  return request(`/audit${orderId ? `?orderId=${encodeURIComponent(orderId)}` : ""}`);
 }
 
 export interface NewOrderInput {
@@ -72,17 +113,14 @@ export interface NewOrderInput {
   observacoes?: string;
 }
 
-export async function createOrder(input: NewOrderInput, actor: { name: string; profile: Profile }): Promise<Order> {
-  // Gera um número sequencial único para o order_number
-  const randomSeq = Math.floor(Math.random() * 1000000);
-  const year = new Date().getFullYear();
-  const orderNumber = `CAR-${year}-${String(randomSeq).padStart(6, "0")}`;
-
+export async function createOrder(
+  input: NewOrderInput,
+  actor: { name: string; profile: Profile },
+): Promise<Order> {
   const result = await request("/loading-orders", {
     method: "POST",
     body: JSON.stringify({
       ...input,
-      order_number: orderNumber,
       created_by: actor.name,
     }),
   });
@@ -91,33 +129,33 @@ export async function createOrder(input: NewOrderInput, actor: { name: string; p
 
 export async function addExpectedSeal(
   orderId: string,
-  position: SealPosition,
   rawCode: string,
-  opts: { manual: boolean; justification?: string; actor: { name: string; profile: Profile } },
+  opts: { entryMethod: "KEYBOARD" | "CAMERA"; actor: { name: string; profile: Profile } },
 ) {
   const code = normalizeSeal(rawCode);
   if (!code) throw new Error("Código de lacre vazio");
-  
   await request(`/loading-orders/${orderId}/seals/register`, {
     method: "POST",
-    body: JSON.stringify({
-      position,
-      seal_number: code,
-      entry_method: opts.manual ? "MANUAL" : "SCAN",
-      status: "REGISTERED",
-    }),
+    body: JSON.stringify({ seal_number: code, entry_method: opts.entryMethod }),
   });
   return getOrder(orderId);
 }
 
-export async function removeExpectedSeal(orderId: string, position: SealPosition, actor: { name: string; profile: Profile }) {
+export async function removeExpectedSeal(
+  orderId: string,
+  position: SealPosition,
+  actor: { name: string; profile: Profile },
+) {
   await request(`/loading-orders/${orderId}/seals/${position}`, {
     method: "DELETE",
   });
   return getOrder(orderId);
 }
 
-export async function releaseForProduction(orderId: string, actor: { name: string; profile: Profile }) {
+export async function releaseForProduction(
+  orderId: string,
+  actor: { name: string; profile: Profile },
+) {
   await request(`/loading-orders/${orderId}`, {
     method: "PATCH",
     body: JSON.stringify({
@@ -127,7 +165,11 @@ export async function releaseForProduction(orderId: string, actor: { name: strin
   return getOrder(orderId);
 }
 
-export async function verifyInitialSeal(orderId: string, rawCode: string, actor: { name: string; profile: Profile }) {
+export async function verifyInitialSeal(
+  orderId: string,
+  rawCode: string,
+  actor: { name: string; profile: Profile },
+) {
   const code = normalizeSeal(rawCode);
   await request(`/loading-orders/${orderId}/seals/verify`, {
     method: "POST",
@@ -157,18 +199,6 @@ export async function answerChecklist(
   return getOrder(orderId);
 }
 
-export async function approveChecklistException(orderId: string, itemId: string, actor: { name: string; profile: Profile }) {
-  await request(`/loading-orders/${orderId}/checklist/approve-exception`, {
-    method: "POST",
-    body: JSON.stringify({
-      response_id: itemId,
-      approved_by: actor.name,
-      approval_reason: "Aprovado via Auditoria",
-    }),
-  });
-  return getOrder(orderId);
-}
-
 export async function finalizeChecklist(
   orderId: string,
   extras: any,
@@ -178,6 +208,7 @@ export async function finalizeChecklist(
     method: "PATCH",
     body: JSON.stringify({
       status: "aguardando_lacres_inferiores",
+      extras,
     }),
   });
   return getOrder(orderId);
@@ -185,18 +216,12 @@ export async function finalizeChecklist(
 
 export async function applySeal(
   orderId: string,
-  position: SealPosition,
   rawCode: string,
-  actor: { name: string; profile: Profile },
+  _actor: { name: string; profile: Profile },
 ) {
-  const code = normalizeSeal(rawCode);
   await request(`/loading-orders/${orderId}/seals/apply`, {
     method: "POST",
-    body: JSON.stringify({
-      position,
-      seal_number: code,
-      applied_by: actor.name,
-    }),
+    body: JSON.stringify({ seal_number: normalizeSeal(rawCode) }),
   });
   return getOrder(orderId);
 }
@@ -225,9 +250,14 @@ export async function leadershipRelease(
   return getOrder(orderId);
 }
 
-export async function startLoading(orderId: string, actor: { name: string; profile: Profile }) {
+export async function startLoading(
+  orderId: string,
+  actor: { name: string; profile: Profile },
+  observation?: string,
+) {
   await request(`/loading-orders/${orderId}/start-loading`, {
     method: "POST",
+    body: JSON.stringify({ observation }),
   });
   return getOrder(orderId);
 }
@@ -241,50 +271,116 @@ export async function finishLoading(
     method: "POST",
     body: JSON.stringify({
       loaded_volume_liters: data.volumeLoaded,
+      occurrences: data.occurrences,
+      observation: data.observation,
     }),
   });
   return getOrder(orderId);
 }
 
-export async function saveDriver(orderId: string, data: DriverInfo, actor: { name: string; profile: Profile }) {
+export async function saveDriver(
+  orderId: string,
+  data: DriverInfo,
+  actor: { name: string; profile: Profile },
+) {
   await request(`/loading-orders/${orderId}/departure`, {
     method: "POST",
     body: JSON.stringify({
       driver_name: data.name,
       document_type: "RG",
       document_number: data.document,
-      departure_date: data.exitDate,
-      departure_time: data.exitTime,
     }),
-  });
-  await request(`/loading-orders/${orderId}/finalize`, {
-    method: "POST",
   });
   return getOrder(orderId);
 }
 
-export async function cancelOrder(orderId: string, justification: string, actor: { name: string; profile: Profile }) {
+export async function cancelOrder(
+  orderId: string,
+  justification: string,
+  actor: { name: string; profile: Profile },
+) {
   await request(`/loading-orders/${orderId}`, {
     method: "PATCH",
     body: JSON.stringify({
       status: "cancelado",
+      justification,
     }),
   });
   return getOrder(orderId);
 }
 
-export async function unblock(orderId: string, target: OrderStatus, justification: string, actor: { name: string; profile: Profile }) {
-  await request(`/loading-orders/${orderId}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      status: target,
-    }),
+export async function unblock(
+  orderId: string,
+  _target: OrderStatus,
+  justification: string,
+  _actor: { name: string; profile: Profile },
+) {
+  await request(`/loading-orders/${orderId}/unblock`, {
+    method: "POST",
+    body: JSON.stringify({ justification }),
   });
   return getOrder(orderId);
 }
 
-export const positionsProgress = {
-  bottom: BOTTOM_POSITIONS,
-  top: TOP_POSITIONS,
-  all: ALL_POSITIONS,
-};
+export const listUsers = (): Promise<User[]> => request("/users");
+export const createUser = (data: {
+  name: string;
+  username: string;
+  profile: Profile;
+  password: string;
+}): Promise<User> => request("/users", { method: "POST", body: JSON.stringify(data) });
+export const updateUser = (data: User & { password?: string }): Promise<User> =>
+  request(`/users/${data.id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const listMasterData = (): Promise<MasterData[]> => request("/master-data");
+export const saveMasterData = (data: Partial<MasterData>): Promise<MasterData> =>
+  request(`/master-data${data.id ? `/${data.id}` : ""}`, {
+    method: data.id ? "PATCH" : "POST",
+    body: JSON.stringify(data),
+  });
+export const verifyGateSeal = (id: string, code: string) =>
+  request(`/loading-orders/${id}/gate-check`, {
+    method: "POST",
+    body: JSON.stringify({ seal_number: normalizeSeal(code) }),
+  });
+export const finalizeOrder = (id: string) =>
+  request(`/loading-orders/${id}/finalize`, { method: "POST" });
+
+export async function saveHygieneDate(id: string, date: string): Promise<Order> {
+  await request(`/loading-orders/${id}/hygiene`, {
+    method: "POST",
+    body: JSON.stringify({ date }),
+  });
+  return getOrder(id);
+}
+export async function pauseLoading(
+  id: string,
+  reason: PauseReason,
+  observation?: string,
+): Promise<Order> {
+  await request(`/loading-orders/${id}/pause-loading`, {
+    method: "POST",
+    body: JSON.stringify({ reason, observation }),
+  });
+  return getOrder(id);
+}
+export async function resumeLoading(id: string, observation?: string): Promise<Order> {
+  await request(`/loading-orders/${id}/resume-loading`, {
+    method: "POST",
+    body: JSON.stringify({ observation }),
+  });
+  return getOrder(id);
+}
+
+export const listSealColors = (): Promise<SealColor[]> => request("/seal-colors");
+export const saveSealColor = (color: Partial<SealColor>): Promise<SealColor> =>
+  request(`/seal-colors${color.id ? `/${color.id}` : ""}`, {
+    method: color.id ? "PATCH" : "POST",
+    body: JSON.stringify(color),
+  });
+export async function selectSealColor(id: string, colorId: string): Promise<Order> {
+  await request(`/loading-orders/${id}/seal-color`, {
+    method: "POST",
+    body: JSON.stringify({ color_id: colorId }),
+  });
+  return getOrder(id);
+}

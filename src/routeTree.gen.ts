@@ -16,6 +16,7 @@ import { Route as OrdersNewRouteImport } from './routes/orders.new'
 import { Route as OrdersIdBottomRouteImport } from './routes/orders.$id.bottom'
 import { Route as OrdersIdChecklistRouteImport } from './routes/orders.$id.checklist'
 import { Route as OrdersIdDriverRouteImport } from './routes/orders.$id.driver'
+import { Route as OrdersIdGateRouteImport } from './routes/orders.$id.gate'
 import { Route as OrdersIdLoadingRouteImport } from './routes/orders.$id.loading'
 import { Route as OrdersIdReleaseRouteImport } from './routes/orders.$id.release'
 import { Route as OrdersIdReportRouteImport } from './routes/orders.$id.report'
@@ -58,6 +59,11 @@ const OrdersIdDriverRoute = OrdersIdDriverRouteImport.update({
   path: '/orders/$id/driver',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrdersIdGateRoute = OrdersIdGateRouteImport.update({
+  id: '/orders/$id/gate',
+  path: '/orders/$id/gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrdersIdLoadingRoute = OrdersIdLoadingRouteImport.update({
   id: '/orders/$id/loading',
   path: '/orders/$id/loading',
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/orders/$id/bottom': typeof OrdersIdBottomRoute
   '/orders/$id/checklist': typeof OrdersIdChecklistRoute
   '/orders/$id/driver': typeof OrdersIdDriverRoute
+  '/orders/$id/gate': typeof OrdersIdGateRoute
   '/orders/$id/loading': typeof OrdersIdLoadingRoute
   '/orders/$id/release': typeof OrdersIdReleaseRoute
   '/orders/$id/report': typeof OrdersIdReportRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/orders/$id/bottom': typeof OrdersIdBottomRoute
   '/orders/$id/checklist': typeof OrdersIdChecklistRoute
   '/orders/$id/driver': typeof OrdersIdDriverRoute
+  '/orders/$id/gate': typeof OrdersIdGateRoute
   '/orders/$id/loading': typeof OrdersIdLoadingRoute
   '/orders/$id/release': typeof OrdersIdReleaseRoute
   '/orders/$id/report': typeof OrdersIdReportRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/orders/$id/bottom': typeof OrdersIdBottomRoute
   '/orders/$id/checklist': typeof OrdersIdChecklistRoute
   '/orders/$id/driver': typeof OrdersIdDriverRoute
+  '/orders/$id/gate': typeof OrdersIdGateRoute
   '/orders/$id/loading': typeof OrdersIdLoadingRoute
   '/orders/$id/release': typeof OrdersIdReleaseRoute
   '/orders/$id/report': typeof OrdersIdReportRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/orders/$id/bottom'
     | '/orders/$id/checklist'
     | '/orders/$id/driver'
+    | '/orders/$id/gate'
     | '/orders/$id/loading'
     | '/orders/$id/release'
     | '/orders/$id/report'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/orders/$id/bottom'
     | '/orders/$id/checklist'
     | '/orders/$id/driver'
+    | '/orders/$id/gate'
     | '/orders/$id/loading'
     | '/orders/$id/release'
     | '/orders/$id/report'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/orders/$id/bottom'
     | '/orders/$id/checklist'
     | '/orders/$id/driver'
+    | '/orders/$id/gate'
     | '/orders/$id/loading'
     | '/orders/$id/release'
     | '/orders/$id/report'
@@ -191,6 +203,7 @@ export interface RootRouteChildren {
   OrdersIdBottomRoute: typeof OrdersIdBottomRoute
   OrdersIdChecklistRoute: typeof OrdersIdChecklistRoute
   OrdersIdDriverRoute: typeof OrdersIdDriverRoute
+  OrdersIdGateRoute: typeof OrdersIdGateRoute
   OrdersIdLoadingRoute: typeof OrdersIdLoadingRoute
   OrdersIdReleaseRoute: typeof OrdersIdReleaseRoute
   OrdersIdReportRoute: typeof OrdersIdReportRoute
@@ -250,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrdersIdDriverRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orders/$id/gate': {
+      id: '/orders/$id/gate'
+      path: '/orders/$id/gate'
+      fullPath: '/orders/$id/gate'
+      preLoaderRoute: typeof OrdersIdGateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/orders/$id/loading': {
       id: '/orders/$id/loading'
       path: '/orders/$id/loading'
@@ -303,6 +323,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrdersIdBottomRoute: OrdersIdBottomRoute,
   OrdersIdChecklistRoute: OrdersIdChecklistRoute,
   OrdersIdDriverRoute: OrdersIdDriverRoute,
+  OrdersIdGateRoute: OrdersIdGateRoute,
   OrdersIdLoadingRoute: OrdersIdLoadingRoute,
   OrdersIdReleaseRoute: OrdersIdReleaseRoute,
   OrdersIdReportRoute: OrdersIdReportRoute,

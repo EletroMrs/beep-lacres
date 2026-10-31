@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { SealScanner } from "@/components/SealScanner";
@@ -20,15 +20,23 @@ function VerifyPage() {
   const actor = useActor();
   const [order, setOrder] = useState<Order | null>(null);
 
-  const refresh = () => getOrder(id).then((o) => o && setOrder(o));
-  useEffect(() => { void refresh(); }, [id]);
-  if (!order) return <AppShell><div>Carregando...</div></AppShell>;
+  const refresh = useCallback(() => getOrder(id).then((o) => o && setOrder(o)), [id]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  if (!order)
+    return (
+      <AppShell>
+        <div>Carregando...</div>
+      </AppShell>
+    );
 
-  async function onScan(code: string, manual: boolean, justification?: string) {
+  async function onScan(code: string) {
     try {
-      await verifyInitialSeal(id, code, actor);
+      const result = await verifyInitialSeal(id, code, actor);
+      setOrder(result);
       toast.success("Lacre conferido");
-      await refresh();
+      if (result.verifiedSeals.length === 6) nav({ to: "/orders/$id/checklist", params: { id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro");
       await refresh();
@@ -36,7 +44,7 @@ function VerifyPage() {
     }
   }
 
-  const done = order.verifiedSeals.length === 7;
+  const done = order.verifiedSeals.length === 6;
 
   return (
     <AppShell>
@@ -44,7 +52,9 @@ function VerifyPage() {
         <div>
           <div className="font-mono text-sm text-brand">{order.code}</div>
           <h1 className="text-2xl font-bold tracking-tight">Conferência inicial da produção</h1>
-          <div className="text-xs text-muted-foreground mt-0.5">Confira fisicamente os 7 lacres recebidos, em qualquer ordem.</div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Confira fisicamente os 6 lacres recebidos, em qualquer ordem.
+          </div>
         </div>
         <div className="self-start sm:self-auto">
           <StatusBadge status={order.status} />
@@ -53,16 +63,24 @@ function VerifyPage() {
 
       {order.status === "bloqueado_divergencia" && (
         <div className="mb-4 rounded-md border border-danger bg-danger/10 p-4 text-danger">
-          Divergência: {order.blockReason}. Acione a liderança para resolver antes de continuar.
+          Divergência: {order.blockReason}. Acione o administrador para resolver antes de continuar.
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-lg border border-panel-border bg-panel p-4">
           <div className="mb-3 text-sm font-medium">
-            Progresso: {order.verifiedSeals.length} de 7 lacres conferidos
+            Progresso: {order.verifiedSeals.length} de 6 lacres conferidos
           </div>
-          <SealScanner onScan={onScan} placeholder="Bipe o lacre físico recebido" />
+          <SealScanner
+            disabled={
+              done ||
+              order.status !== "aguardando_conferencia_inicial" ||
+              !["operador", "admin"].includes(actor.profile)
+            }
+            onScan={onScan}
+            placeholder="Bipe o lacre físico recebido"
+          />
           {done && (
             <button
               onClick={() => nav({ to: "/orders/$id/checklist", params: { id } })}
@@ -74,14 +92,25 @@ function VerifyPage() {
         </div>
 
         <div className="rounded-lg border border-panel-border bg-panel p-4">
-          <div className="mb-3 text-sm font-medium">Esperados x conferidos</div>
+          <div className="mb-3 text-sm font-medium">Conferência dos lacres</div>
           <div className="space-y-1">
             {order.expectedSeals.map((s) => {
-              const ok = order.verifiedSeals.some((v) => v.code === s.code);
+              const ok = order.verifiedSeals.some((v) => v.position === s.position);
               return (
-                <div key={s.code} className={`flex items-center justify-between rounded border px-3 py-2 ${ok ? "border-success/40 bg-success/10" : "border-panel-border bg-panel-elev"}`}>
-                  <div className="font-mono text-sm">{s.code}</div>
-                  {ok ? <Check size={16} className="text-success" /> : <span className="text-xs text-muted-foreground">Pendente</span>}
+                <div
+                  key={s.position}
+                  className={`flex items-center justify-between rounded border px-3 py-2 ${ok ? "border-success/40 bg-success/10" : "border-panel-border bg-panel-elev"}`}
+                >
+                  <div className="font-mono text-sm">
+                    {ok
+                      ? order.verifiedSeals.find((v) => v.position === s.position)?.code
+                      : "Aguardando leitura"}
+                  </div>
+                  {ok ? (
+                    <Check size={16} className="text-success" />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Pendente</span>
+                  )}
                 </div>
               );
             })}

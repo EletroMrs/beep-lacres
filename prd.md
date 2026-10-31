@@ -1,3 +1,5 @@
+> Atualização de 30/10/2026: seis lacres sem posição prévia, aplicados em dois grupos de três, confirmação no cadastro e revisão obrigatória na portaria e visão geral aberta com login individual para executar ações. Consulte [o fluxo atual](docs/WORKFLOW.md). O documento abaixo registra o planejamento original.
+
 # PRD — MVP de Controle e Rastreabilidade de Lacres
 
 ## 1. Identificação do produto

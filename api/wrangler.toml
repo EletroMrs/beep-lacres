@@ -2,6 +2,9 @@ name = "controle-lacres-api"
 main = "src/index.ts"
 compatibility_date = "2024-04-03"
 
-[vars]
-SUPABASE_URL = "https://llztwrzsqwnkskbxmqld.supabase.co"
-SUPABASE_SERVICE_ROLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxsenR3cnpzcXdua3NrYnhtcWxkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDM5MjEzMiwiZXhwIjoyMDk5OTY4MTMyfQ.ew38PEyY2zcG-zm_WBA6J4fmou-wngtxN3xgYF2NHV8"
+[dev]
+ip = "127.0.0.1"
+port = 8787
+
+# Store SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .dev.vars locally.
+# For deployment, use wrangler secret put; never commit server keys.
