@@ -1,12 +1,16 @@
-import { useEffect, useState, useRef } from "react";
+﻿import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
-import { listSealColors, saveSealColor } from "@/services/api";
+import { deleteSealColor, listSealColors, saveSealColor } from "@/services/api";
 import type { SealColor } from "@/types/domain";
+import { Trash2 } from "lucide-react";
 import { SealColorBadge } from "./SealColorBadge";
+import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 export function SealColorsAdmin() {
   const [colors, setColors] = useState<SealColor[]>([]);
   const [editing, setEditing] = useState<Partial<SealColor> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [toDelete, setToDelete] = useState<SealColor | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -53,9 +57,20 @@ export function SealColorsAdmin() {
                 {c.active ? "Disponível" : "Inativa"}
               </p>
             </div>
-            <button className="secondary-button" onClick={() => setEditing(c)}>
-              Editar
-            </button>
+            <div className="flex flex-col gap-2">
+              <button className="secondary-button" onClick={() => setEditing(c)}>
+                Editar
+              </button>
+              <button
+                type="button"
+                className="secondary-button !text-danger !border-danger/30 hover:!bg-danger/10"
+                onClick={() => setToDelete(c)}
+                aria-label={`Apagar cor ${c.name}`}
+              >
+                <Trash2 size={13} />
+                Apagar
+              </button>
+            </div>
           </div>
         ))}
       </div>
@@ -129,6 +144,28 @@ export function SealColorsAdmin() {
           </form>
         )}
       </dialog>
+      {toDelete && (
+        <ConfirmDeleteDialog
+          title="Apagar esta cor de lacre?"
+          details={[{ label: "Cor", value: toDelete.name }]}
+          description="A cor deixará de existir para novas ordens. Se ela já foi usada em alguma ordem, a exclusão não será permitida — nesse caso use Editar e desmarque a disponibilidade."
+          busy={deleting}
+          onCancel={() => setToDelete(null)}
+          onConfirm={async () => {
+            setDeleting(true);
+            try {
+              await deleteSealColor(toDelete.id);
+              setColors((prev) => prev.filter((x) => x.id !== toDelete.id));
+              setToDelete(null);
+              toast.success("Cor apagada");
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Não foi possível apagar a cor");
+            } finally {
+              setDeleting(false);
+            }
+          }}
+        />
+      )}
     </section>
   );
 }

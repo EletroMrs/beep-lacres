@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+﻿import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
@@ -30,10 +30,12 @@ import {
 import { toast } from "sonner";
 import { deleteOrder, listOrders } from "@/services/api";
 import { useProfile } from "@/context/ProfileContext";
+import { useI18n } from "@/context/I18nContext";
 import type { Order } from "@/types/domain";
 import { STATUS_LABELS } from "@/config/status";
 import { formatDateTime } from "@/lib/dates";
 import { SealColorBadge } from "./SealColorBadge";
+import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 
 const PHASES = [
   {
@@ -220,8 +222,7 @@ function computeOrderTelemetry(order: Order, nowMs: number): OrderTelemetry {
     "Aguardando operador";
 
   const lastActionLabel = latest?.label || STATUS_LABELS[order.status];
-  const lastStageIso =
-    order.statusChangedAt || latest?.at || order.updatedAt || order.createdAt;
+  const lastStageIso = order.statusChangedAt || latest?.at || order.updatedAt || order.createdAt;
   const lastStageFormatted = formatDateTime(lastStageIso);
 
   const createdMs = new Date(order.createdAt).getTime();
@@ -261,6 +262,7 @@ function computeOrderTelemetry(order: Order, nowMs: number): OrderTelemetry {
 
 export function OperationsDashboard({ embedded = false }: { embedded?: boolean }) {
   const { user, profile, openLogin } = useProfile();
+  const { t, getStatusLabel, getPhaseName } = useI18n();
   const [orders, setOrders] = useState<Order[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
@@ -490,9 +492,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
   const phaseCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of PHASES) {
-      map[p.id] = orders.filter((o) =>
-        (p.statuses as readonly string[]).includes(o.status),
-      ).length;
+      map[p.id] = orders.filter((o) => (p.statuses as readonly string[]).includes(o.status)).length;
     }
     return map;
   }, [orders]);
@@ -541,9 +541,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
       <div className="flex justify-between items-center gap-1.5">
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           {showPhaseBadge && (
-            <span
-              className={`card-phase-pill ${telemetry.phaseIndex === 8 ? "is-danger" : ""}`}
-            >
+            <span className={`card-phase-pill ${telemetry.phaseIndex === 8 ? "is-danger" : ""}`}>
               {telemetry.phaseIndex === 8
                 ? "Bloqueada"
                 : `Etapa ${telemetry.phase.step}/8 · ${telemetry.phase.shortName}`}
@@ -589,7 +587,10 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
       {/* INFORMAÇÃO PRINCIPAL: Código do Material + Lote, Volume e TQ */}
       <div className="card-primary-hero">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="card-material-heading" title={`${o.produtoCodigo} — ${o.produtoDescricao}`}>
+          <h3
+            className="card-material-heading"
+            title={`${o.produtoCodigo} — ${o.produtoDescricao}`}
+          >
             {o.produtoCodigo}
           </h3>
           {o.produtoDescricao && (
@@ -601,19 +602,19 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
 
         <div className="card-primary-specs">
           <div className="card-spec-box">
-            <span className="card-spec-label">Lote</span>
+            <span className="card-spec-label">{t("batch")}</span>
             <strong className="card-spec-value truncate" title={o.lote}>
               {o.lote || "—"}
             </strong>
           </div>
           <div className="card-spec-box">
-            <span className="card-spec-label">Volume</span>
+            <span className="card-spec-label">{t("volume")}</span>
             <strong className="card-spec-value">
               {Number(o.volumeProgramado).toLocaleString("pt-BR")} L
             </strong>
           </div>
           <div className="card-spec-box">
-            <span className="card-spec-label">TQ</span>
+            <span className="card-spec-label">{t("tank")}</span>
             <strong className="card-spec-value truncate" title={`Tanque ${o.tanque}`}>
               {o.tanque}
             </strong>
@@ -623,8 +624,11 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
 
       {/* INFORMAÇÃO SECUNDÁRIA: Destino, Placa e Código gerado pelo sistema */}
       <div className="card-secondary-meta">
-        <div className="card-secondary-destination" title={`${o.destino}${o.transportadora ? ` · ${o.transportadora}` : ""}`}>
-          <span className="text-muted-foreground">Destino:</span>{" "}
+        <div
+          className="card-secondary-destination"
+          title={`${o.destino}${o.transportadora ? ` · ${o.transportadora}` : ""}`}
+        >
+          <span className="text-muted-foreground">{t("destination")}:</span>{" "}
           <strong className="text-foreground font-semibold">{o.destino}</strong>
           {o.transportadora ? (
             <span className="text-muted-foreground"> · {o.transportadora}</span>
@@ -632,7 +636,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
         </div>
         <div className="card-secondary-ids">
           <span className="card-plate-tag" title="Placa da carreta">
-            Placa <strong>{o.placa}</strong>
+            {t("plate")} <strong>{o.placa}</strong>
           </span>
           <span className="order-code-chip" title="Código da ordem gerado pelo sistema">
             {o.code}
@@ -647,8 +651,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
             {Array.from({ length: 8 }).map((_, idx) => {
               const stepNum = idx + 1;
               const isDone = telemetry.phaseIndex !== 8 && stepNum < telemetry.stepProgress;
-              const isCurrent =
-                telemetry.phaseIndex !== 8 && stepNum === telemetry.stepProgress;
+              const isCurrent = telemetry.phaseIndex !== 8 && stepNum === telemetry.stepProgress;
               const isBlockedStep =
                 telemetry.phaseIndex === 8 && stepNum === telemetry.stepProgress;
               return (
@@ -675,21 +678,27 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
 
       {/* BLOCO DE RASTREABILIDADE EM TEMPO REAL: Operador, Último Estágio e Tempo na Etapa */}
       <div className="card-trace-box">
-        <div className="card-trace-row" title={`Operador atuando / último registro: ${telemetry.activeOperator}`}>
+        <div
+          className="card-trace-row"
+          title={`Operador atuando / último registro: ${telemetry.activeOperator}`}
+        >
           <UserCheck size={12} className="text-brand shrink-0" />
-          <span className="text-muted-foreground">Operador:</span>
+          <span className="text-muted-foreground">{t("operator")}:</span>
           <strong className="truncate text-foreground">{telemetry.activeOperator}</strong>
         </div>
-        <div className="card-trace-row" title={`Data e hora do último registro de estágio (${telemetry.lastActionLabel})`}>
+        <div
+          className="card-trace-row"
+          title={`Data e hora do último registro de estágio (${telemetry.lastActionLabel})`}
+        >
           <History size={12} className="text-muted-foreground shrink-0" />
-          <span className="text-muted-foreground">Últ. estágio:</span>
+          <span className="text-muted-foreground">{t("lastStage")}:</span>
           <span className="font-mono text-[10.5px] text-foreground truncate">
             {telemetry.lastStageFormatted}
           </span>
         </div>
         <div className="card-trace-row">
           <Clock size={12} className="text-muted-foreground shrink-0" />
-          <span className="text-muted-foreground">Na etapa:</span>
+          <span className="text-muted-foreground">{t("inStage")}:</span>
           <span
             className={`font-mono text-[10.5px] font-semibold ${telemetry.isDelayed ? "text-warn" : "text-foreground"}`}
           >
@@ -712,7 +721,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
     <div className={`operations-dashboard ${tv ? "tv-dashboard" : ""}`} data-tv={tv}>
       <div className="dashboard-heading">
         <div>
-          <h1>Visão geral da operação</h1>
+          <h1>{t("dashboardTitle")}</h1>
         </div>
 
         <div className="dashboard-heading-actions">
@@ -720,17 +729,17 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
             <div className="tv-metrics-strip">
               <div className="tv-metric-chip">
                 <Activity size={15} className="text-brand" />
-                <span>Ativas</span>
+                <span>{t("activeOrders")}</span>
                 <strong>{orders.length}</strong>
               </div>
               <div className="tv-metric-chip">
                 <Truck size={15} className="text-success" />
-                <span>Carregamento</span>
+                <span>{t("inLoading")}</span>
                 <strong>{loadingCount}</strong>
               </div>
               <div className="tv-metric-chip">
                 <CheckCircle2 size={15} className="text-brand" />
-                <span>Portaria</span>
+                <span>{t("gateInspection")}</span>
                 <strong>{gateCount}</strong>
               </div>
               <div className={`tv-metric-chip ${blocked ? "is-alert" : ""}`}>
@@ -738,7 +747,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                   size={15}
                   className={blocked ? "text-danger" : "text-muted-foreground"}
                 />
-                <span>Bloqueadas</span>
+                <span>{t("blocked")}</span>
                 <strong>{blocked}</strong>
               </div>
               {clock && (
@@ -751,10 +760,10 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                 type="button"
                 onClick={toggleTvTheme}
                 className="secondary-button"
-                title="Alternar tema Claro / Escuro na TV"
+                title={isDark ? t("switchThemeLight") : t("switchThemeDark")}
               >
                 {isDark ? <Sun size={15} /> : <Moon size={15} />}
-                <span>{isDark ? "Claro" : "Escuro"}</span>
+                <span>{isDark ? t("themeLight") : t("themeDark")}</span>
               </button>
             </div>
           )}
@@ -768,18 +777,21 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               }}
             >
               {tv ? <Minimize2 size={16} /> : <Monitor size={16} />}{" "}
-              {tv ? "Sair da TV" : "Modo TV"}
+              {tv ? t("exitTv") : t("tvMode")}
             </button>
           )}
           {!tv && canCreate && (
-            <Link to="/orders/new" onClick={createClick} className="primary-button create-order-btn">
+            <Link
+              to="/orders/new"
+              onClick={createClick}
+              className="primary-button create-order-btn"
+            >
               <Plus size={17} />
-              Cadastrar ordem
+              {t("newOrder")}
             </Link>
           )}
         </div>
       </div>
-
       {/* KPI STRIP */}
       {!tv && !embedded && (
         <div className="kpi-strip">
@@ -795,7 +807,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               <Activity size={18} />
             </span>
             <div>
-              <span className="kpi-label">Ordens rodando agora</span>
+              <span className="kpi-label">{t("activeOrders")}</span>
               <strong className="kpi-value">{orders.length}</strong>
             </div>
           </button>
@@ -812,7 +824,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               <Truck size={18} />
             </span>
             <div>
-              <span className="kpi-label">Em carregamento</span>
+              <span className="kpi-label">{t("inLoading")}</span>
               <strong className="kpi-value">{loadingCount}</strong>
             </div>
           </button>
@@ -829,7 +841,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               <CheckCircle2 size={18} />
             </span>
             <div>
-              <span className="kpi-label">Conferência e Portaria</span>
+              <span className="kpi-label">{t("gateInspection")}</span>
               <strong className="kpi-value">{gateCount}</strong>
             </div>
           </button>
@@ -846,13 +858,12 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               <ShieldAlert size={18} />
             </span>
             <div>
-              <span className="kpi-label">Bloqueadas</span>
+              <span className="kpi-label">{t("blocked")}</span>
               <strong className={`kpi-value ${blocked ? "text-danger" : ""}`}>{blocked}</strong>
             </div>
           </button>
         </div>
       )}
-
       {/* PIPELINE RIBBON DE 9 ETAPAS (FILTRO RÁPIDO POR ESTÁGIO) */}
       {!tv && !embedded && (
         <div className="pipeline-ribbon" role="region" aria-label="Fluxo de etapas da operação">
@@ -871,14 +882,13 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                 className={`pipeline-step-chip ${active ? "is-selected" : ""} ${count > 0 ? "has-orders" : ""} ${isBlocked && count > 0 ? "is-blocked" : ""}`}
               >
                 <span className="pipeline-step-num">{isBlocked ? "!" : p.step}</span>
-                <span className="pipeline-step-name">{p.shortName}</span>
+                <span className="pipeline-step-name">{getPhaseName(p.id)}</span>
                 <strong className="pipeline-step-count">{count}</strong>
               </button>
             );
           })}
         </div>
       )}
-
       {/* BARRA DE CONTROLE: BUSCA, FILTROS, ORDENAÇÃO E ALTERNADOR DE VISÃO (LISTA / QUADRO / GRADE) */}
       {!tv && (
         <div className="filter-bar">
@@ -887,7 +897,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
             <input
               aria-label="Buscar ordens"
               className="bg-transparent outline-none text-sm w-full"
-              placeholder="Buscar placa, ordem, operador, produto, tanque ou destino…"
+              placeholder={t("searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -902,10 +912,10 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
               >
-                <option value="stage">Ordenar: Etapa atual</option>
-                <option value="elapsed_desc">Maior tempo rodando</option>
-                <option value="recent_desc">Último registro recente</option>
-                <option value="plate">Placa (A–Z)</option>
+                <option value="stage">{t("sortCurrentStage")}</option>
+                <option value="elapsed_desc">{t("sortLongestRunning")}</option>
+                <option value="recent_desc">{t("sortNewest")}</option>
+                <option value="plate">{t("plate")} (A–Z)</option>
               </select>
             </label>
 
@@ -919,7 +929,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               >
                 {hideEmptyPhases ? <Eye size={14} /> : <EyeOff size={14} />}
                 <span className="hidden xl:inline">
-                  {hideEmptyPhases ? "Todas as etapas" : "Ocultar vazias"}
+                  {hideEmptyPhases ? t("showEmpty") : t("hideEmpty")}
                 </span>
               </button>
             )}
@@ -930,28 +940,28 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                 type="button"
                 onClick={() => changeViewMode("list")}
                 className={`view-switch-btn ${viewMode === "list" ? "is-active" : ""}`}
-                title="Lista Operacional (Ideal para 10+ ordens simultâneas)"
+                title={t("viewList")}
               >
                 <Table2 size={14} />
-                <span>Lista</span>
+                <span>{t("viewList")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => changeViewMode("board")}
                 className={`view-switch-btn ${viewMode === "board" ? "is-active" : ""}`}
-                title="Quadro de Etapas (Kanban)"
+                title={t("viewPhases")}
               >
                 <Kanban size={14} />
-                <span>Etapas</span>
+                <span>{t("viewPhases")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => changeViewMode("grid")}
                 className={`view-switch-btn ${viewMode === "grid" ? "is-active" : ""}`}
-                title="Grade Compacta de Cards"
+                title={t("viewCards")}
               >
                 <LayoutGrid size={14} />
-                <span>Cards</span>
+                <span>{t("viewCards")}</span>
               </button>
             </div>
 
@@ -966,20 +976,18 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               className="filter-history-link"
             >
               <FileBarChart2 size={14} />
-              <span className="hidden sm:inline">Relatórios</span>
+              <span className="hidden sm:inline">{t("navReports")}</span>
             </Link>
           </div>
         </div>
       )}
-
       {error && (
         <div className="notice text-danger mb-4" role="alert">
           {error} · A atualização será tentada novamente.
         </div>
       )}
-
       {loading ? (
-        <div className="notice">Carregando operação…</div>
+        <div className="notice">{t("loadingOp")}</div>
       ) : !tv && viewMode === "list" ? (
         /* =====================================================================
            MODO 1: LISTA OPERACIONAL DE ALTA DENSIDADE (10–30+ ORDENS SIMULTÂNEAS)
@@ -987,21 +995,21 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
         filteredEnriched.length === 0 ? (
           <div className="empty-state">
             <ShieldCheck size={30} className="text-brand mb-3" />
-            <h2 className="font-semibold">Nenhuma ordem em andamento</h2>
-            <p>Não há ordens ativas correspondentes aos filtros selecionados no momento.</p>
+            <h2 className="font-semibold">{t("noActiveOrders")}</h2>
+            <p>{t("noActiveOrdersDesc")}</p>
           </div>
         ) : (
           <div className="live-ops-table-wrap">
             <table className="live-ops-table">
               <thead>
                 <tr>
-                  <th>Material, Lote, Volume e TQ</th>
-                  <th>Destino, Placa e Ordem</th>
-                  <th>Etapa Atual e Progresso</th>
-                  <th>Operador na Ordem</th>
-                  <th>Último Registro de Estágio</th>
-                  <th>Tempo Rodando</th>
-                  <th className="text-right">Ação</th>
+                  <th>{t("materialBatchVolumeTQ")}</th>
+                  <th>{t("destPlateOrder")}</th>
+                  <th>{t("currentStageProgress")}</th>
+                  <th>{t("operatorOnOrder")}</th>
+                  <th>{t("lastStageRecord")}</th>
+                  <th>{t("runningTime")}</th>
+                  <th className="text-right">{t("action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1025,13 +1033,13 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                           <span className="px-1.5 py-0.5 rounded bg-panel-elev border border-panel-border font-semibold text-foreground">
-                            Lote: {o.lote || "—"}
+                            {t("batch")}: {o.lote || "—"}
                           </span>
                           <span className="px-1.5 py-0.5 rounded bg-panel-elev border border-panel-border font-semibold text-foreground">
                             {Number(o.volumeProgramado).toLocaleString("pt-BR")} L
                           </span>
                           <span className="px-1.5 py-0.5 rounded bg-panel-elev border border-panel-border font-semibold text-brand">
-                            TQ {o.tanque}
+                            {t("tank")} {o.tanque}
                           </span>
                         </div>
                       </div>
@@ -1050,7 +1058,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                         </span>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="font-mono text-xs font-bold text-foreground">
-                            Placa {o.placa}
+                            {t("plate")} {o.placa}
                           </span>
                           <span className="order-code-chip">{o.code}</span>
                         </div>
@@ -1065,7 +1073,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                           >
                             {telemetry.phaseIndex === 8
                               ? "! Bloqueada"
-                              : `${telemetry.phase.step}/8 · ${telemetry.phase.name}`}
+                              : `${telemetry.phase.step}/8 · ${getPhaseName(telemetry.phase.id)}`}
                           </span>
                           {o.status === "em_carregamento" && (
                             <span className="card-status-pill is-success">● Carregando</span>
@@ -1092,8 +1100,9 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                           })}
                         </div>
                         <span className="text-[10.5px] font-mono text-muted-foreground">
-                          Lacres Cad: {telemetry.expectedCount}/6 · Conf: {telemetry.verifiedCount}
-                          /6 · Apl: {telemetry.appliedCount}/6
+                          {t("lacresCad")}: {telemetry.expectedCount}/6 · {t("lacresConf")}:{" "}
+                          {telemetry.verifiedCount}
+                          /6 · {t("lacresApl")}: {telemetry.appliedCount}/6
                         </span>
                       </div>
                     </td>
@@ -1120,7 +1129,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                           {telemetry.lastStageFormatted}
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          Abertura: {formatDateTime(o.createdAt)}
+                          {t("openingDate")}: {formatDateTime(o.createdAt)}
                         </span>
                       </div>
                     </td>
@@ -1129,12 +1138,12 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                       <div className="flex flex-col gap-1">
                         <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground">
                           <Timer size={13} className="text-brand" />
-                          Total: {telemetry.totalElapsedFormatted}
+                          {t("total")}: {telemetry.totalElapsedFormatted}
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold ${telemetry.isDelayed ? "text-warn" : "text-muted-foreground"}`}
                         >
-                          Na etapa: {telemetry.stageElapsedFormatted}
+                          {t("inStage")}: {telemetry.stageElapsedFormatted}
                         </span>
                       </div>
                     </td>
@@ -1152,7 +1161,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                           }}
                           className="secondary-button !py-1.5 !px-3 text-xs"
                         >
-                          <span>Abrir</span>
+                          <span>{t("open")}</span>
                           <ArrowUpRight size={13} />
                         </Link>
                         {isAdmin && (
@@ -1181,8 +1190,8 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
         filteredEnriched.length === 0 ? (
           <div className="empty-state">
             <ShieldCheck size={30} className="text-brand mb-3" />
-            <h2 className="font-semibold">Nenhuma ordem em andamento</h2>
-            <p>Não há ordens ativas correspondentes aos filtros selecionados no momento.</p>
+            <h2 className="font-semibold">{t("noActiveOrders")}</h2>
+            <p>{t("noActiveOrdersDesc")}</p>
           </div>
         ) : (
           <div className="compact-orders-grid">
@@ -1195,9 +1204,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
         /* =====================================================================
            MODO 3: QUADRO DE ETAPAS (PIPELINE KANBAN + MODO TV)
            ===================================================================== */
-        <div
-          className={`phase-board ${!tv && hideEmptyPhases ? "is-compact-phases" : ""}`}
-        >
+        <div className={`phase-board ${!tv && hideEmptyPhases ? "is-compact-phases" : ""}`}>
           {PHASES.map((phase, i) => {
             const items = filteredEnriched.filter((item) =>
               (phase.statuses as readonly string[]).includes(item.order.status),
@@ -1218,7 +1225,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               >
                 <header>
                   <span className="phase-number">{i === 8 ? "!" : i + 1}</span>
-                  <h2>{phase.name}</h2>
+                  <h2>{getPhaseName(phase.id)}</h2>
                   <span className={`phase-count ${items.length > 0 ? "is-populated" : ""}`}>
                     {items.length}
                   </span>
@@ -1227,7 +1234,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                   {visible.map(({ order: o, telemetry }) =>
                     renderOperationCard(o, telemetry, phase.route, false),
                   )}
-                  {!items.length && <p className="phase-empty">Nenhuma ordem</p>}
+                  {!items.length && <p className="phase-empty">{t("noOrdersInPhase")}</p>}
                 </div>
                 {tv && pages > 1 && (
                   <p className="phase-pagination">
@@ -1239,88 +1246,32 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
           })}
         </div>
       )}
-
       <div className="dashboard-updated">
-        <span>{updated && `Atualizado em ${updated} · sincronização automática a cada 10s`}</span>
+        <span>{updated && `${t("updatedAt")} ${updated} · ${t("autoSync")}`}</span>
         {tv && (
           <span className="font-semibold text-foreground">AkzoNobel · Planta Santo André</span>
         )}
       </div>
-
       {orderToDelete && (
-        <div
-          className="modal-backdrop backdrop-blur-md"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-card-title"
-        >
-          <div className="modal-card max-w-md border-danger/35 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="section-icon !w-11 !h-11 !bg-danger/10 !border-danger/30 !text-danger shrink-0">
-                  <Trash2 size={20} />
-                </span>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-danger">
-                    Ação exclusiva de Administrador
-                  </span>
-                  <h2 id="delete-card-title" className="text-base font-bold text-foreground mt-0.5">
-                    Apagar ordem {orderToDelete.code}?
-                  </h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="login-close-btn"
-                onClick={() => !deleteBusy && setOrderToDelete(null)}
-                aria-label="Fechar"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-panel-border bg-panel-elev p-3.5 text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Material / Lote:</span>
-                <strong className="text-foreground">
-                  {orderToDelete.produtoCodigo} · {orderToDelete.lote || "—"}
-                </strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Placa / Destino:</span>
-                <strong className="text-foreground">
-                  {orderToDelete.placa} · {orderToDelete.destino}
-                </strong>
-              </div>
-            </div>
-
-            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-              Esta ação apagará permanentemente este card/ordem e liberará todos os lacres
-              vinculados a ele. Use para remover ordens de teste ou abertas por engano.
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5 mt-5 pt-4 border-t border-panel-border">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={deleteBusy}
-                onClick={() => setOrderToDelete(null)}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="danger-button"
-                disabled={deleteBusy}
-                onClick={() => void confirmDeleteOrder()}
-              >
-                <Trash2 size={15} />
-                {deleteBusy ? "Excluindo…" : "Sim, apagar ordem"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        <ConfirmDeleteDialog
+          title={`${t("deleteOrderConfirmTitle")} ${orderToDelete.code}?`}
+          details={[
+            {
+              label: `Material / ${t("batch")}`,
+              value: `${orderToDelete.produtoCodigo} · ${orderToDelete.lote || "—"}`,
+            },
+            {
+              label: `${t("plate")} / ${t("destination")}`,
+              value: `${orderToDelete.placa} · ${orderToDelete.destino}`,
+            },
+          ]}
+          description={t("deleteOrderDesc")}
+          confirmLabel={t("confirmDelete")}
+          busy={deleteBusy}
+          onCancel={() => setOrderToDelete(null)}
+          onConfirm={() => void confirmDeleteOrder()}
+        />
+      )}{" "}
     </div>
   );
 }

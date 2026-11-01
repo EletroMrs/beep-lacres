@@ -336,6 +336,15 @@ export const saveMasterData = (data: Partial<MasterData>): Promise<MasterData> =
     method: data.id ? "PATCH" : "POST",
     body: JSON.stringify(data),
   });
+export async function deleteUser(id: string): Promise<void> {
+  await request(`/users/${id}`, { method: "DELETE" });
+}
+export async function deleteSealColor(id: string): Promise<void> {
+  await request(`/seal-colors/${id}`, { method: "DELETE" });
+}
+export async function deleteMasterData(id: string): Promise<void> {
+  await request(`/master-data/${id}`, { method: "DELETE" });
+}
 export async function deleteOrder(orderId: string): Promise<void> {
   await request(`/loading-orders/${orderId}`, {
     method: "DELETE",

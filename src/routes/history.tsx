@@ -13,7 +13,7 @@ import { STATUS_LABELS } from "@/config/status";
 import type { Order } from "@/types/domain";
 
 export const Route = createFileRoute("/history")({
-  head: () => ({ meta: [{ title: "Relatórios e histórico — Controle de Lacres" }] }),
+  head: () => ({ meta: [{ title: "Relatórios e histórico — Seal Control" }] }),
   component: HistoryPage,
 });
 

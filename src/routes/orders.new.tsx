@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useMemo } from "react";
 import { X, SlidersHorizontal, AlertCircle, ArrowUpRight } from "lucide-react";
 import { OperationsDashboard } from "@/components/OperationsDashboard";
 import { DateInput } from "@/components/DateInput";
+import { SearchSelect, type SearchSelectOption } from "@/components/SearchSelect";
 import { todayISO } from "@/lib/dates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { MasterData } from "@/types/domain";
@@ -14,7 +15,7 @@ import { createOrder, listMasterData } from "@/services/api";
 import { useActor } from "@/context/ProfileContext";
 
 export const Route = createFileRoute("/orders/new")({
-  head: () => ({ meta: [{ title: "Nova Ordem — Controle de Lacres" }] }),
+  head: () => ({ meta: [{ title: "Nova Ordem — Seal Control" }] }),
   component: NewOrder,
 });
 
@@ -111,6 +112,31 @@ function NewOrder() {
   const produtos = useMemo(
     () => activeCatalog.filter((m) => m.category === "produto"),
     [activeCatalog],
+  );
+
+  const destinoOptions = useMemo<SearchSelectOption[]>(
+    () => destinos.map((m) => ({ value: m.name, label: m.name, hint: m.code })),
+    [destinos],
+  );
+  const transportadoraOptions = useMemo<SearchSelectOption[]>(
+    () => transportadoras.map((m) => ({ value: m.name, label: m.name, hint: m.code })),
+    [transportadoras],
+  );
+  const tanqueOptions = useMemo<SearchSelectOption[]>(
+    () =>
+      tanques.map((m) => ({
+        value: m.code || m.name,
+        label: m.code && m.code !== m.name ? `${m.code} — ${m.name}` : m.name,
+      })),
+    [tanques],
+  );
+  const produtoOptions = useMemo<SearchSelectOption[]>(
+    () =>
+      produtos.map((m) => ({
+        value: m.code || m.name,
+        label: m.code ? `${m.code} — ${m.name}` : m.name,
+      })),
+    [produtos],
   );
 
   const missingCategories = useMemo(() => {
@@ -243,83 +269,94 @@ function NewOrder() {
           </Field>
 
           <Field label="Destino" error={errors.destino?.message}>
-            <select {...register("destino")} className={inputCls} disabled={loadingCatalog}>
-              <option value="">
-                {destinos.length === 0
-                  ? "Nenhum destino cadastrado — cadastre em Cadastros"
-                  : "Selecione o destino…"}
-              </option>
-              {destinos.map((m) => (
-                <option key={m.id} value={m.name}>
-                  {m.name}
-                  {m.code ? ` (${m.code})` : ""}
-                </option>
-              ))}
-            </select>
+            <Controller
+              name="destino"
+              control={control}
+              render={({ field }) => (
+                <SearchSelect
+                  ariaLabel="Destino"
+                  value={field.value}
+                  options={destinoOptions}
+                  onChange={(v) => field.onChange(v)}
+                  disabled={loadingCatalog}
+                  invalid={!!errors.destino}
+                  placeholder={
+                    destinos.length === 0
+                      ? "Nenhum destino cadastrado — cadastre em Cadastros"
+                      : "Selecione o destino…"
+                  }
+                  searchPlaceholder="Pesquisar destino…"
+                />
+              )}
+            />
           </Field>
 
           <Field label="Transportadora" error={errors.transportadora?.message}>
-            <select {...register("transportadora")} className={inputCls} disabled={loadingCatalog}>
-              <option value="">
-                {transportadoras.length === 0
-                  ? "Nenhuma transportadora cadastrada — cadastre em Cadastros"
-                  : "Selecione a transportadora…"}
-              </option>
-              {transportadoras.map((m) => (
-                <option key={m.id} value={m.name}>
-                  {m.name}
-                  {m.code ? ` (${m.code})` : ""}
-                </option>
-              ))}
-            </select>
+            <Controller
+              name="transportadora"
+              control={control}
+              render={({ field }) => (
+                <SearchSelect
+                  ariaLabel="Transportadora"
+                  value={field.value}
+                  options={transportadoraOptions}
+                  onChange={(v) => field.onChange(v)}
+                  disabled={loadingCatalog}
+                  invalid={!!errors.transportadora}
+                  placeholder={
+                    transportadoras.length === 0
+                      ? "Nenhuma transportadora cadastrada — cadastre em Cadastros"
+                      : "Selecione a transportadora…"
+                  }
+                  searchPlaceholder="Pesquisar transportadora…"
+                />
+              )}
+            />
           </Field>
 
           <Field label="Tanque de origem (TQ)" error={errors.tanque?.message}>
-            <select {...register("tanque")} className={inputCls} disabled={loadingCatalog}>
-              <option value="">
-                {tanques.length === 0
-                  ? "Nenhum tanque cadastrado — cadastre em Cadastros"
-                  : "Selecione o tanque (TQ)…"}
-              </option>
-              {tanques.map((m) => {
-                const tankValue = m.code || m.name;
-                return (
-                  <option key={m.id} value={tankValue}>
-                    {m.code && m.code !== m.name ? `${m.code} — ${m.name}` : m.name}
-                  </option>
-                );
-              })}
-            </select>
+            <Controller
+              name="tanque"
+              control={control}
+              render={({ field }) => (
+                <SearchSelect
+                  ariaLabel="Tanque de origem"
+                  value={field.value}
+                  options={tanqueOptions}
+                  onChange={(v) => field.onChange(v)}
+                  disabled={loadingCatalog}
+                  invalid={!!errors.tanque}
+                  placeholder={
+                    tanques.length === 0
+                      ? "Nenhum tanque cadastrado — cadastre em Cadastros"
+                      : "Selecione o tanque (TQ)…"
+                  }
+                  searchPlaceholder="Pesquisar tanque…"
+                />
+              )}
+            />
           </Field>
 
           <Field label="Código do material / produto" error={errors.produtoCodigo?.message}>
-            <select
-              className={inputCls}
-              disabled={loadingCatalog}
+            <SearchSelect
+              ariaLabel="Código do material"
               value={selectedProductCode}
-              onChange={(e) => {
-                const val = e.target.value;
+              options={produtoOptions}
+              disabled={loadingCatalog}
+              invalid={!!errors.produtoCodigo}
+              placeholder={
+                produtos.length === 0
+                  ? "Nenhum produto cadastrado — cadastre em Cadastros"
+                  : "Selecione o material…"
+              }
+              searchPlaceholder="Pesquisar código ou descrição…"
+              onChange={(val) => {
                 setValue("produtoCodigo", val, { shouldValidate: true });
                 const found = produtos.find((p) => (p.code || p.name) === val);
                 setValue("produtoDescricao", found ? found.name : "", { shouldValidate: true });
               }}
-            >
-              <option value="">
-                {produtos.length === 0
-                  ? "Nenhum produto cadastrado — cadastre em Cadastros"
-                  : "Selecione o material…"}
-              </option>
-              {produtos.map((m) => {
-                const prodVal = m.code || m.name;
-                return (
-                  <option key={m.id} value={prodVal}>
-                    {m.code ? `${m.code} — ${m.name}` : m.name}
-                  </option>
-                );
-              })}
-            </select>
+            />
           </Field>
-
           <Field label="Descrição do produto (automático)" error={errors.produtoDescricao?.message}>
             <input
               {...register("produtoDescricao")}

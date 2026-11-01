@@ -3,15 +3,27 @@ import { DateInput } from "@/components/DateInput";
 import { addCalendarMonths, hygieneState, todayISO } from "@/lib/dates";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Users, SlidersHorizontal, ShieldAlert, Pencil, X, Search } from "lucide-react";
+import {
+  Plus,
+  Users,
+  SlidersHorizontal,
+  ShieldAlert,
+  Pencil,
+  X,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import {
   listUsers,
   createUser,
   updateUser,
   listMasterData,
   saveMasterData,
+  deleteMasterData,
+  deleteUser,
   listOrders,
   unblock,
   saveHygieneDate,
@@ -20,7 +32,7 @@ import { ACTIVE_PROFILE_ENTRIES, PROFILE_LABELS, sortUsersByLevel } from "@/conf
 import { useProfile, useActor } from "@/context/ProfileContext";
 import type { User, MasterData, Order, Profile } from "@/types/domain";
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Cadastros e equipe — Controle de Lacres" }] }),
+  head: () => ({ meta: [{ title: "Cadastros e equipe — Seal Control" }] }),
   component: AdminPage,
 });
 const CATEGORIES = {
@@ -30,7 +42,7 @@ const CATEGORIES = {
   produto: "Produtos",
 };
 function AdminPage() {
-  const { profile } = useProfile();
+  const { profile, user: sessionUser } = useProfile();
   const actor = useActor();
   const [tab, setTab] = useState("equipe");
   const [users, setUsers] = useState<User[]>([]);
@@ -49,6 +61,10 @@ function AdminPage() {
     active: boolean;
   } | null>(null);
   const [masterForm, setMasterForm] = useState<Partial<MasterData> | null>(null);
+  const [masterToDelete, setMasterToDelete] = useState<MasterData | null>(null);
+  const [deletingMaster, setDeletingMaster] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
   const [unlock, setUnlock] = useState<Order | null>(null);
   const [reason, setReason] = useState("");
   const [hygieneDate, setHygieneDate] = useState("");
@@ -113,6 +129,35 @@ function AdminPage() {
       toast.error(e instanceof Error ? e.message : "Erro ao salvar");
     } finally {
       setSaving(false);
+    }
+  }
+  async function confirmDeleteUser() {
+    if (!userToDelete) return;
+    setDeletingUser(true);
+    try {
+      await deleteUser(userToDelete.id);
+      toast.success("Usuário apagado");
+      setUserToDelete(null);
+      await refresh();
+      window.dispatchEvent(new Event("lacres:users"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível apagar o usuário");
+    } finally {
+      setDeletingUser(false);
+    }
+  }
+  async function confirmDeleteMaster() {
+    if (!masterToDelete) return;
+    setDeletingMaster(true);
+    try {
+      await deleteMasterData(masterToDelete.id);
+      toast.success("Cadastro apagado");
+      setMasterToDelete(null);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível apagar o cadastro");
+    } finally {
+      setDeletingMaster(false);
     }
   }
   return (
@@ -251,20 +296,21 @@ function AdminPage() {
                     ),
                   ).map((u) => (
                     <tr key={u.id}>
-                        <td>
-                          <div className="flex items-center gap-3">
-                            <span className="user-avatar">{u.name.slice(0, 2).toUpperCase()}</span>
-                            <strong className="font-medium">{u.name}</strong>
-                          </div>
-                        </td>
-                        <td className="text-muted-foreground">{u.username}</td>
-                        <td>{PROFILE_LABELS[u.profile]}</td>
-                        <td>
-                          <span className={u.active ? "text-success" : "text-muted-foreground"}>
-                            {u.active ? "Ativo" : "Inativo"}
-                          </span>
-                        </td>
-                        <td>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <span className="user-avatar">{u.name.slice(0, 2).toUpperCase()}</span>
+                          <strong className="font-medium">{u.name}</strong>
+                        </div>
+                      </td>
+                      <td className="text-muted-foreground">{u.username}</td>
+                      <td>{PROFILE_LABELS[u.profile]}</td>
+                      <td>
+                        <span className={u.active ? "text-success" : "text-muted-foreground"}>
+                          {u.active ? "Ativo" : "Inativo"}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             className="secondary-button"
                             onClick={() => setUserForm({ ...u, password: "" })}
@@ -272,28 +318,49 @@ function AdminPage() {
                             <Pencil size={13} />
                             Editar
                           </button>
-                        </td>
-                      </tr>
-                    ))}
+                          {u.id !== sessionUser?.id && (
+                            <button
+                              type="button"
+                              className="secondary-button !text-danger !border-danger/30 hover:!bg-danger/10"
+                              onClick={() => setUserToDelete(u)}
+                              aria-label={`Apagar ${u.name}`}
+                              title="Apagar usuário"
+                            >
+                              <Trash2 size={13} />
+                              Apagar
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           )}
           {activeTab === "base" && (
             <>
-              <div className="flex flex-wrap gap-2 mb-4">
-                {Object.entries(CATEGORIES).map(([key, label]) => (
-                  <button
-                    key={key}
-                    className={`secondary-button ${category === key ? "text-brand border-brand" : ""}`}
-                    onClick={() => setCategory(key as MasterData["category"])}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="base-cat-tabs" role="group" aria-label="Tipo de cadastro">
+                {Object.entries(CATEGORIES).map(([key, label]) => {
+                  const total = masters.filter((m) => m.category === key).length;
+                  const selected = category === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={selected}
+                      className={`base-cat-btn ${selected ? "is-active" : ""}`}
+                      onClick={() => setCategory(key as MasterData["category"])}
+                    >
+                      {label}
+                      <span className="base-cat-count">{total}</span>
+                    </button>
+                  );
+                })}
               </div>
-              {masters.filter((m) => m.category === category && matches(m.name + " " + m.code))
-                .length === 0 ? (
+              {masters.filter(
+                (m) => m.category === category && matches(m.name + " " + (m.code || "")),
+              ).length === 0 ? (
                 <div className="empty-state">
                   <SlidersHorizontal size={28} className="text-brand mb-4" />
                   <h2 className="font-medium">Sua base começa aqui</h2>
@@ -307,27 +374,66 @@ function AdminPage() {
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Nome</th>
-                        <th>Código</th>
+                        {category === "produto" ? (
+                          <>
+                            <th>Código</th>
+                            <th>Descrição</th>
+                          </>
+                        ) : category === "tanque" ? (
+                          <th>Número do tanque (TQ)</th>
+                        ) : (
+                          <>
+                            <th>Nome</th>
+                            <th>Código</th>
+                          </>
+                        )}
                         <th>Status</th>
                         <th>Ações</th>
                       </tr>
                     </thead>
                     <tbody>
                       {masters
-                        .filter((m) => m.category === category && matches(m.name + " " + m.code))
+                        .filter(
+                          (m) => m.category === category && matches(m.name + " " + (m.code || "")),
+                        )
                         .map((m) => (
                           <tr key={m.id}>
-                            <td>{m.name}</td>
-                            <td>{m.code || "—"}</td>
+                            {category === "produto" ? (
+                              <>
+                                <td className="font-mono font-semibold">{m.code || "—"}</td>
+                                <td>{m.name}</td>
+                              </>
+                            ) : category === "tanque" ? (
+                              <td className="font-semibold">{m.name}</td>
+                            ) : (
+                              <>
+                                <td>{m.name}</td>
+                                <td>{m.code || "—"}</td>
+                              </>
+                            )}
                             <td className={m.active ? "text-success" : "text-muted-foreground"}>
                               {m.active ? "Ativo" : "Inativo"}
                             </td>
                             <td>
-                              <button className="secondary-button" onClick={() => setMasterForm(m)}>
-                                <Pencil size={13} />
-                                Editar
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  className="secondary-button"
+                                  onClick={() => setMasterForm(m)}
+                                >
+                                  <Pencil size={13} />
+                                  Editar
+                                </button>
+                                <button
+                                  type="button"
+                                  className="secondary-button !text-danger !border-danger/30 hover:!bg-danger/10"
+                                  onClick={() => setMasterToDelete(m)}
+                                  aria-label={`Apagar ${m.name}`}
+                                  title="Apagar cadastro"
+                                >
+                                  <Trash2 size={13} />
+                                  Apagar
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -415,7 +521,7 @@ function AdminPage() {
                   return saveMasterData({
                     ...masterForm,
                     name: trimmedName,
-                    code: trimmedCode,
+                    code: masterForm.category === "tanque" ? "" : trimmedCode,
                   });
                 });
               if (unlock)
@@ -608,14 +714,16 @@ function AdminPage() {
                         onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
                       />
                     </label>
-                    <label className="field-label">
-                      Código / Sigla (opcional)
-                      <input
-                        className="form-input mt-2"
-                        value={masterForm.code || ""}
-                        onChange={(e) => setMasterForm({ ...masterForm, code: e.target.value })}
-                      />
-                    </label>
+                    {masterForm.category !== "tanque" && (
+                      <label className="field-label">
+                        Código / Sigla (opcional)
+                        <input
+                          className="form-input mt-2"
+                          value={masterForm.code || ""}
+                          onChange={(e) => setMasterForm({ ...masterForm, code: e.target.value })}
+                        />
+                      </label>
+                    )}
                   </>
                 )}
                 {masterForm.id && (
@@ -695,6 +803,38 @@ function AdminPage() {
           </form>
         </div>
       )}
+      {masterToDelete && (
+        <ConfirmDeleteDialog
+          title="Apagar este cadastro?"
+          details={[
+            {
+              label: CATEGORIES[masterToDelete.category],
+              value:
+                masterToDelete.category === "produto" && masterToDelete.code
+                  ? `${masterToDelete.code} — ${masterToDelete.name}`
+                  : masterToDelete.name,
+            },
+          ]}
+          description="O item deixará de aparecer na lista ao cadastrar novas ordens. Ordens já criadas não são alteradas. Para apenas ocultar o item, use Editar e desmarque “Cadastro ativo”."
+          busy={deletingMaster}
+          onCancel={() => setMasterToDelete(null)}
+          onConfirm={() => void confirmDeleteMaster()}
+        />
+      )}
+      {userToDelete && (
+        <ConfirmDeleteDialog
+          title="Apagar este usuário?"
+          details={[
+            { label: "Nome", value: userToDelete.name },
+            { label: "Usuário", value: userToDelete.username },
+            { label: "Perfil", value: PROFILE_LABELS[userToDelete.profile] },
+          ]}
+          description="O usuário perderá o acesso ao sistema imediatamente. Se ele já tiver operações registradas, o histórico é preservado e a exclusão não será permitida — nesse caso desative o acesso em Editar."
+          busy={deletingUser}
+          onCancel={() => setUserToDelete(null)}
+          onConfirm={() => void confirmDeleteUser()}
+        />
+      )}{" "}
     </AppShell>
   );
 }

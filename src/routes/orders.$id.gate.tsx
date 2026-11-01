@@ -21,7 +21,7 @@ import { type Order } from "@/types/domain";
 import { useProfile } from "@/context/ProfileContext";
 
 export const Route = createFileRoute("/orders/$id/gate")({
-  head: () => ({ meta: [{ title: "Motorista e portaria — Controle de Lacres" }] }),
+  head: () => ({ meta: [{ title: "Motorista e portaria — Seal Control" }] }),
   component: GatePage,
 });
 

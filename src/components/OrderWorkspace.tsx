@@ -1,4 +1,4 @@
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+﻿import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { ShieldAlert, LockKeyhole, Check, X, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -6,6 +6,7 @@ import { ORDER_UPDATED, sessionScope } from "@/services/orderCache";
 import { deleteOrder, getOrder, unblock } from "@/services/api";
 import { useActor, useProfile } from "@/context/ProfileContext";
 import type { Order } from "@/types/domain";
+import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 
 const STEPS = [
   ["aguardando_cadastro_lacres", "Cadastro"],
@@ -107,6 +108,9 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <span className="order-code-chip order-popup-code" title="Código da ordem">
+          {order.code}
+        </span>
         <div className="order-progress flex-1 !mb-0" aria-label="Etapas da ordem">
           {STEPS.map(([key, label], i) => (
             <div
@@ -131,7 +135,6 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
           </button>
         )}
       </div>
-
       {blocked && page !== "checklist" && (
         <div role="alert" className="block-notice print:hidden">
           <ShieldAlert size={22} className="shrink-0" />
@@ -157,7 +160,6 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
           )}
         </div>
       )}
-
       {!permitted && (
         <div className="notice mb-5 print:hidden">
           {page === "release"
@@ -174,11 +176,9 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
           </button>
         </div>
       )}
-
       <fieldset disabled={readonly} className="min-w-0 border-0 p-0 m-0">
         {children}
       </fieldset>
-
       {open && (
         <div className="modal-backdrop">
           <form
@@ -242,76 +242,22 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
           </form>
         </div>
       )}
-
       {deleteConfirmOpen && (
-        <div className="modal-backdrop backdrop-blur-md">
-          <div className="modal-card max-w-md">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="section-icon !w-10 !h-10 !rounded-xl bg-danger/10 text-danger">
-                  <Trash2 size={20} />
-                </span>
-                <div>
-                  <span className="eyebrow !text-danger">AÇÃO EXCLUSIVA DE ADMINISTRADOR</span>
-                  <h2 className="text-lg font-bold mt-0.5">Excluir ordem permanentemente?</h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar"
-                onClick={() => setDeleteConfirmOpen(false)}
-                className="login-close-btn"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-panel-border bg-panel-elev p-3.5 text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Ordem:</span>
-                <strong className="font-mono text-foreground">{order.code}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Material / Lote:</span>
-                <strong className="text-foreground">
-                  {order.produtoCodigo} · Lote {order.lote}
-                </strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Carreta / Destino:</span>
-                <strong className="text-foreground">
-                  {order.placa} · {order.destino}
-                </strong>
-              </div>
-            </div>
-
-            <p className="mt-3 text-xs text-muted-foreground leading-relaxed">
-              Esta ação removerá todo o card, histórico e lacres vinculados a esta ordem do banco de
-              dados. Ideal para remover ordens de teste ou abertas incorretamente.
-            </p>
-
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                disabled={deleteBusy}
-                onClick={() => setDeleteConfirmOpen(false)}
-                className="secondary-button"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={deleteBusy}
-                onClick={() => void handleDeleteOrder()}
-                className="primary-button !bg-danger hover:!bg-danger/90"
-              >
-                <Trash2 size={15} />
-                <span>{deleteBusy ? "Excluindo…" : "Sim, excluir ordem"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        <ConfirmDeleteDialog
+          title="Excluir ordem permanentemente?"
+          details={[
+            { label: "Ordem", value: order.code },
+            { label: "Material / Lote", value: `${order.produtoCodigo} · Lote ${order.lote}` },
+            { label: "Carreta / Destino", value: `${order.placa} · ${order.destino}` },
+          ]}
+          description="Esta ação removerá todo o card, histórico e lacres vinculados a esta ordem do banco de dados. Ideal para remover ordens de teste ou abertas incorretamente."
+          confirmLabel="Sim, excluir ordem"
+          busyLabel="Excluindo…"
+          busy={deleteBusy}
+          onCancel={() => setDeleteConfirmOpen(false)}
+          onConfirm={() => void handleDeleteOrder()}
+        />
+      )}{" "}
     </>
   );
 }

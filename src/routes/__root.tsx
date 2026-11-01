@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthGate } from "../components/AuthGate";
 import { ProfileProvider } from "../context/ProfileContext";
+import { I18nProvider } from "../context/I18nContext";
 import { seedIfNeeded } from "../services/seed";
 import { Toaster } from "sonner";
 
@@ -69,21 +70,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Controle de Lacres" },
+      { title: "Seal Control" },
       {
         name: "description",
-        content: "Sistema de validação e rastreabilidade dos lacres de carretas-tanque.",
+        content: "Seal Control — Sistema de validação e rastreabilidade dos lacres de carretas-tanque.",
       },
-      { property: "og:title", content: "Controle de Lacres" },
+      { property: "og:title", content: "Seal Control" },
       {
         property: "og:description",
         content: "Validação eletrônica independente dos lacres e checklist de carregamento.",
       },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/favicon.png" },
-      { property: "og:site_name", content: "Controle de Lacres" },
+      { property: "og:site_name", content: "Seal Control" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Controle de Lacres" },
+      { name: "twitter:title", content: "Seal Control" },
       { name: "twitter:image", content: "/favicon.png" },
     ],
     links: [
@@ -124,12 +125,14 @@ function RootComponent() {
   }, []);
   return (
     <QueryClientProvider client={queryClient}>
-      <ProfileProvider>
-        <AuthGate>
-          <Outlet />
-        </AuthGate>
-        <Toaster richColors position="top-right" />
-      </ProfileProvider>
+      <I18nProvider>
+        <ProfileProvider>
+          <AuthGate>
+            <Outlet />
+          </AuthGate>
+          <Toaster richColors position="top-right" />
+        </ProfileProvider>
+      </I18nProvider>
     </QueryClientProvider>
   );
 }

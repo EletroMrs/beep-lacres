@@ -157,7 +157,10 @@ app.post("/auth/unlock", async (c) => {
     .rpc("tt_verify_password", { p_user_id: actor.id, p_password: String(pin ?? "") });
   if (error) throw error;
   if (!valid)
-    return c.json({ success: false, error: "Senha incorreta. Digite a senha do seu usuário." }, 403);
+    return c.json(
+      { success: false, error: "Senha incorreta. Digite a senha do seu usuário." },
+      403,
+    );
   const payload = btoa(JSON.stringify({ id: actor.id, exp: Date.now() + 15 * 60 * 1000 }));
   const signature = await crypto.subtle.sign("HMAC", await signingKey(c), encoder.encode(payload));
   return c.json({
@@ -210,6 +213,48 @@ async function saveUser(c: any) {
 }
 app.post("/users", saveUser);
 app.patch("/users/:id", saveUser);
+app.delete("/users/:id", async (c) => {
+  const actor = c.get("actor");
+  if (actor.role !== "admin")
+    return c.json({ success: false, error: "Acesso exclusivo do administrador/supervisor." }, 403);
+  const id = c.req.param("id");
+  if (id === actor.id)
+    return c.json({ success: false, error: "Você não pode apagar o seu próprio usuário." }, 400);
+  const db = c.get("supabase");
+  const { data: target } = await db
+    .from("users")
+    .select("id,role,auth_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!target) return c.json({ success: false, error: "Usuário não encontrado." }, 404);
+  if (target.role === "admin") {
+    const { count } = await db
+      .from("users")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin")
+      .eq("active", true);
+    if ((count ?? 0) <= 1)
+      return c.json(
+        { success: false, error: "Não é possível apagar o último administrador." },
+        400,
+      );
+  }
+  const { error } = await db.from("users").delete().eq("id", id);
+  if (error) {
+    if (error.code === "23503")
+      return c.json(
+        {
+          success: false,
+          error:
+            "Este usuário possui histórico de operações e não pode ser apagado. Desative o acesso em Editar.",
+        },
+        409,
+      );
+    throw error;
+  }
+  if (target.auth_id) await db.auth.admin.deleteUser(target.auth_id).catch(() => undefined);
+  return c.json({ success: true });
+});
 app.get("/master-data", async (c) => {
   const { data, error } = await c.get("supabase").from("master_data").select("*").order("name");
   if (error) throw error;
@@ -233,8 +278,13 @@ app.post("/master-data", async (c) => {
     .eq("category", b.category);
   const duplicate = (existing || []).find(
     (m: any) =>
-      String(m.name || "").trim().toLowerCase() === trimmedName.toLowerCase() ||
-      (trimmedCode && String(m.code || "").trim().toLowerCase() === trimmedCode.toLowerCase()),
+      String(m.name || "")
+        .trim()
+        .toLowerCase() === trimmedName.toLowerCase() ||
+      (trimmedCode &&
+        String(m.code || "")
+          .trim()
+          .toLowerCase() === trimmedCode.toLowerCase()),
   );
   if (duplicate)
     return c.json(
@@ -268,6 +318,19 @@ app.patch("/master-data/:id", async (c) => {
     .single();
   if (error) throw error;
   return c.json({ success: true, data });
+});
+app.delete("/master-data/:id", async (c) => {
+  if (c.get("actor").role !== "admin")
+    return c.json({ success: false, error: "Acesso não permitido." }, 403);
+  const { data, error } = await c
+    .get("supabase")
+    .from("master_data")
+    .delete()
+    .eq("id", c.req.param("id"))
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) return c.json({ success: false, error: "Cadastro não encontrado." }, 404);
+  return c.json({ success: true });
 });
 app.get("/seal-colors", async (c) => {
   const { data, error } = await c
@@ -306,6 +369,30 @@ async function saveColor(c: any) {
 }
 app.post("/seal-colors", saveColor);
 app.patch("/seal-colors/:id", saveColor);
+app.delete("/seal-colors/:id", async (c) => {
+  if (c.get("actor").role !== "admin")
+    return c.json({ success: false, error: "Acesso não permitido." }, 403);
+  const { data, error } = await c
+    .get("supabase")
+    .from("seal_colors")
+    .delete()
+    .eq("id", c.req.param("id"))
+    .select("id");
+  if (error) {
+    if (error.code === "23503")
+      return c.json(
+        {
+          success: false,
+          error:
+            "Esta cor já foi usada em ordens e não pode ser apagada. Desmarque “Disponível para novas ordens” em Editar.",
+        },
+        409,
+      );
+    throw error;
+  }
+  if (!data?.length) return c.json({ success: false, error: "Cor não encontrada." }, 404);
+  return c.json({ success: true });
+});
 app.get("/audit", async (c) => {
   const orderId = c.req.query("orderId");
   const data: any[] = [];

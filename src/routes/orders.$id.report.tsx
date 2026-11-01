@@ -21,7 +21,7 @@ import {
 } from "@/config/status";
 import type { AuditEvent, Order, PauseReason } from "@/types/domain";
 export const Route = createFileRoute("/orders/$id/report")({
-  head: () => ({ meta: [{ title: "Relatório de rastreabilidade — Controle de Lacres" }] }),
+  head: () => ({ meta: [{ title: "Relatório de rastreabilidade — Seal Control" }] }),
   component: ReportPage,
 });
 const ACTIONS: Record<string, string> = {
@@ -322,7 +322,7 @@ function ReportPage() {
       <article className="trace-report">
         <header className="report-header">
           <div>
-            <p className="report-overline">CONTROLE DE LACRES</p>
+            <p className="report-overline">SEAL CONTROL</p>
             <h1>Rastreabilidade da produção</h1>
             <p>Registro da ordem, conferências e movimentação do material</p>
           </div>
@@ -683,7 +683,7 @@ function ReportPage() {
           </div>
         </Section>
         <footer className="report-footer">
-          <span>{order.code} · Controle de Lacres</span>
+          <span>{order.code} · Seal Control</span>
           <span>Documento {finished ? "final" : "parcial"} · AkzoNobel</span>
         </footer>
       </article>

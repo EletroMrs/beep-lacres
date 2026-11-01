@@ -1,5 +1,5 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
   FileBarChart2,
@@ -16,10 +16,17 @@ import {
   ChevronsRight,
   Building2,
   Plus,
+  Maximize2,
+  Minimize2,
+  X,
 } from "lucide-react";
 import { useProfile } from "@/context/ProfileContext";
-import { PROFILE_LABELS } from "@/config/status";
+import { useI18n } from "@/context/I18nContext";
 import { OrderWorkspace } from "./OrderWorkspace";
+import { OperationsDashboard } from "./OperationsDashboard";
+
+const ORDER_POPUP_ROUTE =
+  /^\/orders\/[^/]+\/(seals|verify|checklist|bottom|release|loading|top|gate|driver)\/?$/;
 
 type NavRoute = "/" | "/history" | "/admin";
 type NavItem = {
@@ -58,6 +65,7 @@ function formatSystemClock(now: Date): string {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, userName, user, openLogin, logout, ready } = useProfile();
+  const { lang, setLang, t, getProfileLabel } = useI18n();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [clockText, setClockText] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -96,6 +104,51 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.dispatchEvent(new CustomEvent("lacres:theme-changed", { detail: next }));
   };
 
+  // Etapas da ordem abrem como popup sobre a Visão geral (o relatório continua em página cheia)
+  const isOrderPopup = ORDER_POPUP_ROUTE.test(pathname);
+  const nav = useNavigate();
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    try {
+      setMaximized(localStorage.getItem("seal_control.popup_max") === "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleMaximized = () => {
+    setMaximized((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("seal_control.popup_max", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const closeOrderPopup = () => {
+    void nav({ to: "/" });
+  };
+
+  useEffect(() => {
+    if (!isOrderPopup) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Não fecha se houver outro diálogo aberto por cima (confirmações, scanner etc.)
+      if (e.key === "Escape" && !document.querySelector(".modal-backdrop")) {
+        void nav({ to: "/" });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("order-popup-open");
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.documentElement.classList.remove("order-popup-open");
+    };
+  }, [isOrderPopup, nav]);
+
   const toggleSidebar = () => {
     setCollapsed((prev) => {
       const next = !prev;
@@ -108,36 +161,51 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
 
-  const canShowNav = (to: string) =>
-    to === "/admin" ? profile === "admin" && !!user : true;
+  const canShowNav = (to: string) => (to === "/admin" ? profile === "admin" && !!user : true);
 
-  const flatNav = NAV_GROUPS.flatMap((g) => g.items).filter((n) => canShowNav(n.to));
+  const navGroups = useMemo(
+    () => [
+      {
+        title: t("navOperation"),
+        items: [{ to: "/" as NavRoute, label: t("navOverview"), icon: LayoutDashboard }],
+      },
+      {
+        title: t("navManagement"),
+        items: [
+          { to: "/history" as NavRoute, label: t("navReports"), icon: FileBarChart2 },
+          { to: "/admin" as NavRoute, label: t("navSettings"), icon: Users },
+        ],
+      },
+    ],
+    [t],
+  );
+
+  const flatNav = navGroups.flatMap((g) => g.items).filter((n) => canShowNav(n.to));
 
   const currentSectionLabel =
     pathname === "/admin"
-      ? "Cadastros"
+      ? t("navSettings")
       : pathname === "/history"
-        ? "Relatórios"
+        ? t("navReports")
         : pathname === "/"
-          ? "Visão geral"
-          : "Ordens de carregamento";
+          ? t("navOverview")
+          : t("navLoadingOrders");
 
   return (
     <div
-      className={`app-layout ${collapsed ? "is-sidebar-collapsed" : ""}`}
+      className={`app-layout ${collapsed ? "is-sidebar-collapsed" : ""} ${isOrderPopup ? "has-order-popup" : ""}`}
       data-ready={ready}
       data-theme={theme}
     >
       <aside className="app-sidebar print:hidden">
         <div className="sidebar-brand-bar">
-          <Link to="/" className="brand-lockup" title="Controle de Lacres">
+          <Link to="/" className="brand-lockup" title="Seal Control">
             <span className="brand-symbol">
               <ShieldCheck size={22} />
             </span>
             {!collapsed && (
               <div className="brand-text">
-                <strong>Controle de Lacres</strong>
-                <span>Rastreabilidade Industrial</span>
+                <strong>Seal Control</strong>
               </div>
             )}
           </Link>
@@ -145,15 +213,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={toggleSidebar}
             className="sidebar-collapse-btn"
-            aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
-            title={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
+            aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")}
+            title={collapsed ? t("expandSidebar") : t("collapseSidebar")}
           >
             {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
           </button>
         </div>
 
         <nav aria-label="Menu principal" className="sidebar-nav">
-          {NAV_GROUPS.map((group) => {
+          {navGroups.map((group) => {
             const visibleItems = group.items.filter((n) => canShowNav(n.to));
             if (!visibleItems.length) return null;
             return (
@@ -162,8 +230,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div className="space-y-1">
                   {visibleItems.map((n) => {
                     const Icon = n.icon;
-                    const active =
-                      n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
+                    const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
                     return (
                       <Link
                         onClick={(e) => {
@@ -194,7 +261,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="sidebar-footer">
           <div
             className="sidebar-user"
-            title={user ? `${userName} (${PROFILE_LABELS[profile]})` : "Visão geral aberta"}
+            title={user ? `${userName} (${getProfileLabel(profile)})` : t("openOverview")}
           >
             <span className="user-avatar">
               {user ? userName.slice(0, 2).toUpperCase() : <UserRound size={16} />}
@@ -202,17 +269,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <strong className="block truncate text-xs font-semibold">
-                  {user ? userName : "Visão geral aberta"}
+                  {user ? userName : t("openOverview")}
                 </strong>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  {user ? PROFILE_LABELS[profile] : "Nenhum usuário conectado"}
+                  {user ? getProfileLabel(profile) : t("noUser")}
                 </span>
               </div>
             )}
           </div>
           {!collapsed && (
             <div className="sidebar-version">
-              <span>AkzoNobel · Planta Santo André</span>
+              <span>{t("plantName")}</span>
               <span className="sidebar-status-dot" title="Sistema operacional" />
             </div>
           )}
@@ -229,34 +296,61 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="header-divider" aria-hidden="true">
               /
             </span>
-            <span className="text-muted-foreground text-xs hidden md:inline">Operação</span>
+            <span className="text-muted-foreground text-xs hidden md:inline">
+              {t("navOperation")}
+            </span>
             <span className="header-divider hidden md:inline" aria-hidden="true">
               /
             </span>
             <span className="text-xs font-semibold text-foreground">{currentSectionLabel}</span>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             {clockText && (
-              <span className="system-clock-pill" aria-label="Data e hora atual do sistema">
+              <span className="system-clock-pill" aria-label={t("clockAria")}>
                 <Clock size={13} className="text-brand shrink-0" />
                 <span>{clockText}</span>
               </span>
             )}
 
+            {/* SELETOR DE IDIOMA PT / EN */}
+            <div
+              className="lang-switch-pill"
+              role="group"
+              aria-label={t("languageSelector")}
+              title={t("languageSelector")}
+            >
+              <button
+                type="button"
+                onClick={() => setLang("pt")}
+                className={`lang-switch-btn ${lang === "pt" ? "is-active" : ""}`}
+                aria-pressed={lang === "pt"}
+                title="Português (Brasil)"
+              >
+                PT
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang("en")}
+                className={`lang-switch-btn ${lang === "en" ? "is-active" : ""}`}
+                aria-pressed={lang === "en"}
+                title="English"
+              >
+                EN
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={toggleTheme}
               className="theme-toggle-btn"
-              aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-              title={
-                theme === "dark"
-                  ? "Mudar para modo claro (Branco Gelo)"
-                  : "Mudar para modo escuro"
-              }
+              aria-label={theme === "dark" ? t("switchThemeLight") : t("switchThemeDark")}
+              title={theme === "dark" ? t("switchThemeLight") : t("switchThemeDark")}
             >
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-              <span className="hidden md:inline">{theme === "dark" ? "Claro" : "Escuro"}</span>
+              <span className="hidden md:inline">
+                {theme === "dark" ? t("themeLight") : t("themeDark")}
+              </span>
             </button>
 
             {user ? (
@@ -265,19 +359,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   className="session-person"
                   onClick={() => openLogin("/")}
-                  title="Trocar usuário"
-                  aria-label="Trocar usuário"
+                  title={t("switchUser")}
+                  aria-label={t("switchUser")}
                 >
                   <span className="session-avatar">{userName.slice(0, 2).toUpperCase()}</span>
                   <span className="session-person-text">
                     <strong>{userName}</strong>
-                    <small>{PROFILE_LABELS[profile]}</small>
+                    <small>{getProfileLabel(profile)}</small>
                   </span>
                   <RefreshCw size={13} className="text-muted-foreground" />
                 </button>
                 <button type="button" className="session-exit" onClick={() => void logout()}>
                   <LogOut size={15} />
-                  <span>Sair</span>
+                  <span>{t("signOut")}</span>
                 </button>
               </div>
             ) : (
@@ -288,19 +382,68 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => openLogin("/")}
               >
                 <LogIn size={16} />
-                <span>Entrar</span>
+                <span>{t("signIn")}</span>
               </button>
             )}
           </div>
         </header>
 
-        <main className="workspace-main">
-          <OrderWorkspace>{children}</OrderWorkspace>
-        </main>
+        {isOrderPopup ? (
+          <>
+            {/* Visão geral permanece viva atrás do popup da ordem */}
+            <main className="workspace-main" aria-hidden="true">
+              <OperationsDashboard />
+            </main>
+            <div className="order-popup-layer" role="presentation">
+              <div className="order-popup-scrim" onClick={closeOrderPopup} />
+              <section
+                className={`order-popup ${maximized ? "is-maximized" : ""}`}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("navLoadingOrders")}
+              >
+                <header className="order-popup-bar">
+                  <span className="order-popup-title">
+                    <ShieldCheck size={16} />
+                    {t("navLoadingOrders")}
+                  </span>
+                  <div className="order-popup-actions">
+                    <button
+                      type="button"
+                      className="order-popup-btn"
+                      onClick={toggleMaximized}
+                      aria-pressed={maximized}
+                      aria-label={maximized ? t("popupRestore") : t("popupMaximize")}
+                      title={maximized ? t("popupRestore") : t("popupMaximize")}
+                    >
+                      {maximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="order-popup-btn is-close"
+                      onClick={closeOrderPopup}
+                      aria-label={t("popupClose")}
+                      title={t("popupClose")}
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+                </header>
+                <div className="order-popup-body">
+                  <OrderWorkspace>{children}</OrderWorkspace>
+                </div>
+              </section>
+            </div>
+          </>
+        ) : (
+          <main className="workspace-main">
+            <OrderWorkspace>{children}</OrderWorkspace>
+          </main>
+        )}
 
         <footer className="workspace-footer print:hidden">
-          <span>Controle de Lacres · Rastreabilidade Eletrônica</span>
-          <span>AkzoNobel · Planta Santo André</span>
+          <span>Seal Control</span>
+          <span>{t("plantName")}</span>
         </footer>
       </div>
 
@@ -311,7 +454,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className={`mobile-nav-link ${pathname === "/" ? "is-active text-brand" : "text-muted-foreground"}`}
           >
             <LayoutDashboard size={19} />
-            <span>Visão geral</span>
+            <span>{t("navOverview")}</span>
           </Link>
 
           <Link
@@ -325,7 +468,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className={`mobile-nav-link ${pathname.startsWith("/history") ? "is-active text-brand" : "text-muted-foreground"}`}
           >
             <FileBarChart2 size={19} />
-            <span>Relatórios</span>
+            <span>{t("navReports")}</span>
           </Link>
         </div>
 
@@ -339,12 +482,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               }
             }}
             className={`mobile-nav-create-btn ${pathname === "/orders/new" ? "is-active" : ""}`}
-            aria-label="Cadastrar nova ordem"
+            aria-label={t("navNewOrder")}
           >
             <span className="mobile-create-fab">
               <Plus size={22} strokeWidth={2.75} />
             </span>
-            <span className="mobile-create-label">Nova ordem</span>
+            <span className="mobile-create-label">{t("navNewOrder")}</span>
           </Link>
         )}
 
@@ -361,7 +504,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className={`mobile-nav-link ${pathname.startsWith("/admin") ? "is-active text-brand" : "text-muted-foreground"}`}
             >
               <Users size={19} />
-              <span>Cadastros</span>
+              <span>{t("navSettings")}</span>
             </Link>
           )}
         </div>
