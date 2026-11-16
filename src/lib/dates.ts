@@ -104,8 +104,7 @@ export function formatRG(value?: string | null): string {
   const clean = body + lastChar;
   if (clean.length <= 2) return clean;
   if (clean.length <= 5) return `${clean.slice(0, 2)}.${clean.slice(2)}`;
-  if (clean.length <= 8)
-    return `${clean.slice(0, 2)}.${clean.slice(2, 5)}.${clean.slice(5)}`;
+  if (clean.length <= 8) return `${clean.slice(0, 2)}.${clean.slice(2, 5)}.${clean.slice(5)}`;
   return `${clean.slice(0, 2)}.${clean.slice(2, 5)}.${clean.slice(5, 8)}-${clean.slice(8, 9)}`;
 }
 
@@ -140,7 +139,8 @@ export function computeOrderTiming(order: Order) {
   const endRaw = order.finalizedAt || order.gateFinishedAt;
   const endDate = endRaw ? timestampDate(endRaw) : new Date();
 
-  const startMs = startDate && !Number.isNaN(startDate.getTime()) ? startDate.getTime() : Date.now();
+  const startMs =
+    startDate && !Number.isNaN(startDate.getTime()) ? startDate.getTime() : Date.now();
   const endMs = endDate && !Number.isNaN(endDate.getTime()) ? endDate.getTime() : Date.now();
   const totalElapsedMs = Math.max(0, endMs - startMs);
 
@@ -173,4 +173,102 @@ export function computeOrderTiming(order: Order) {
     pausedFormatted: pausedMs > 0 ? formatDetailedDuration(pausedMs) : "Sem pausas",
     effectiveFormatted: formatDetailedDuration(effectiveMs),
   };
+}
+
+export interface FilledPeriodBucket {
+  count: number;
+  liters: number;
+  fromISO: string;
+  toISO: string;
+}
+
+export interface FilledStatsSummary {
+  day: FilledPeriodBucket;
+  week: FilledPeriodBucket;
+  month: FilledPeriodBucket;
+  year: FilledPeriodBucket;
+}
+
+export function isOrderFilled(order: Order): boolean {
+  if (order.status === "cancelado") return false;
+  return order.status === "finalizado" || Boolean(order.loading?.finishedAt);
+}
+
+export function getOrderFilledVolume(order: Order): number {
+  const loaded = Number(order.loading?.volumeLoaded ?? 0);
+  if (Number.isFinite(loaded) && loaded > 0) return loaded;
+  const planned = Number(order.volumeProgramado ?? 0);
+  return Number.isFinite(planned) && planned > 0 ? planned : 0;
+}
+
+export function getOrderFilledDateISO(order: Order): string {
+  const raw =
+    order.loading?.finishedAt || order.finalizedAt || order.gateFinishedAt || order.createdAt;
+  if (raw) {
+    const dt = timestampDate(raw);
+    if (!Number.isNaN(dt.getTime())) {
+      return todayISO(dt);
+    }
+  }
+  if (order.data && /^\d{4}-\d{2}-\d{2}$/.test(order.data)) {
+    return order.data;
+  }
+  return todayISO();
+}
+
+function formatUTCDateISO(d: Date): string {
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Calcula a quantidade de carretas envasadas e o volume total em litros (LTs)
+ * no dia, na semana, no mês e no ano atual (fuso America/Sao_Paulo).
+ */
+export function computeFilledStats(orders: Order[], now = new Date()): FilledStatsSummary {
+  const todayStr = todayISO(now);
+  const [y, m, d] = todayStr.split("-").map(Number);
+  const utcToday = new Date(Date.UTC(y, m - 1, d));
+  const dow = utcToday.getUTCDay(); // 0 (Dom) .. 6 (Sáb)
+  const diffToMonday = dow === 0 ? -6 : 1 - dow;
+  const monday = new Date(Date.UTC(y, m - 1, d + diffToMonday));
+  const sunday = new Date(Date.UTC(y, m - 1, d + diffToMonday + 6));
+
+  const weekStartStr = formatUTCDateISO(monday);
+  const weekEndStr = formatUTCDateISO(sunday);
+  const monthPrefix = todayStr.slice(0, 7);
+  const yearPrefix = todayStr.slice(0, 4);
+  const monthStartStr = `${monthPrefix}-01`;
+  const yearStartStr = `${yearPrefix}-01-01`;
+
+  const summary: FilledStatsSummary = {
+    day: { count: 0, liters: 0, fromISO: todayStr, toISO: todayStr },
+    week: { count: 0, liters: 0, fromISO: weekStartStr, toISO: weekEndStr },
+    month: { count: 0, liters: 0, fromISO: monthStartStr, toISO: todayStr },
+    year: { count: 0, liters: 0, fromISO: yearStartStr, toISO: todayStr },
+  };
+
+  for (const order of orders) {
+    if (!isOrderFilled(order)) continue;
+    const dateISO = getOrderFilledDateISO(order);
+    const vol = getOrderFilledVolume(order);
+
+    if (dateISO === todayStr) {
+      summary.day.count += 1;
+      summary.day.liters += vol;
+    }
+    if (dateISO >= weekStartStr && dateISO <= weekEndStr) {
+      summary.week.count += 1;
+      summary.week.liters += vol;
+    }
+    if (dateISO.startsWith(monthPrefix)) {
+      summary.month.count += 1;
+      summary.month.liters += vol;
+    }
+    if (dateISO.startsWith(yearPrefix)) {
+      summary.year.count += 1;
+      summary.year.liters += vol;
+    }
+  }
+
+  return summary;
 }

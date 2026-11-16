@@ -1,9 +1,27 @@
 import { SealColorBadge } from "@/components/SealColorBadge";
 import { DateInput } from "@/components/DateInput";
-import { formatDate, formatDateTime, todayISO } from "@/lib/dates";
+import {
+  computeFilledStats,
+  formatDate,
+  formatDateTime,
+  getOrderFilledDateISO,
+  getOrderFilledVolume,
+  isOrderFilled,
+} from "@/lib/dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { FileBarChart2, Download, Search, ArrowUpRight, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  FileBarChart2,
+  Download,
+  Search,
+  ArrowUpRight,
+  Trash2,
+  X,
+  Truck,
+  Calendar,
+  CalendarDays,
+  CalendarRange,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -63,12 +81,14 @@ function HistoryPage() {
     };
   }, []);
 
+  const filledStats = useMemo(() => computeFilledStats(orders), [orders]);
+
   const filtered = orders.filter((o) => {
-    const day = todayISO(new Date(o.createdAt));
+    const day = getOrderFilledDateISO(o);
     return (
       (scope === "todas" ||
         (scope === "encerradas"
-          ? ["finalizado", "cancelado"].includes(o.status)
+          ? isOrderFilled(o) || ["finalizado", "cancelado"].includes(o.status)
           : !["finalizado", "cancelado"].includes(o.status))) &&
       (!status || o.status === status) &&
       (!from || day >= from) &&
@@ -78,6 +98,14 @@ function HistoryPage() {
       )
     );
   });
+
+  const filteredFilledVolume = useMemo(
+    () =>
+      filtered
+        .filter((o) => o.status !== "cancelado")
+        .reduce((acc, o) => acc + getOrderFilledVolume(o), 0),
+    [filtered],
+  );
 
   const exportCSV = () => {
     const cell = (v: unknown) =>
@@ -147,6 +175,80 @@ function HistoryPage() {
           Exportar CSV
         </button>
       </div>
+
+      {/* RESUMO DE CARRETAS ENVASADAS E VOLUME (DIA / SEMANA / MÊS / ANO) */}
+      <div className="kpi-strip history-volume-strip mb-6">
+        {[
+          {
+            key: "day",
+            label: "Envasadas no dia (Hoje)",
+            bucket: filledStats.day,
+            icon: Truck,
+            tone: "is-success",
+          },
+          {
+            key: "week",
+            label: "Envasadas na semana",
+            bucket: filledStats.week,
+            icon: Calendar,
+            tone: "is-brand",
+          },
+          {
+            key: "month",
+            label: "Envasadas no mês",
+            bucket: filledStats.month,
+            icon: CalendarDays,
+            tone: "is-brand",
+          },
+          {
+            key: "year",
+            label: "Envasadas no ano",
+            bucket: filledStats.year,
+            icon: CalendarRange,
+            tone: "is-brand",
+          },
+        ].map(({ key, label, bucket, icon: Icon, tone }) => {
+          const activePeriod =
+            from === bucket.fromISO && to === bucket.toISO && scope === "encerradas";
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                if (activePeriod) {
+                  setFrom("");
+                  setTo("");
+                } else {
+                  setScope("encerradas");
+                  setFrom(bucket.fromISO);
+                  setTo(bucket.toISO);
+                }
+              }}
+              className={`kpi-card ${activePeriod ? "is-active" : ""}`}
+              title="Clique para filtrar as carretas envasadas neste período"
+            >
+              <span className={`kpi-icon ${tone}`}>
+                <Icon size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="kpi-label">{label}</span>
+                <div className="flex items-baseline gap-2 flex-wrap mt-0.5">
+                  <strong className="kpi-value">
+                    {bucket.count}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {bucket.count === 1 ? "carreta" : "carretas"}
+                    </span>
+                  </strong>
+                </div>
+                <span className="mt-1 inline-block rounded-md bg-panel-elev border border-panel-border px-2 py-0.5 font-mono text-xs font-bold text-brand">
+                  {bucket.liters.toLocaleString("pt-BR")} LTs
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
       <div role="tablist" aria-label="Período operacional" className="flex flex-wrap gap-2 mb-5">
         {[
           ["encerradas", "Encerradas"],
@@ -212,9 +314,14 @@ function HistoryPage() {
           </select>
         </label>
       </div>
-      <p className="text-xs text-muted-foreground mb-4">
-        {filtered.length} {filtered.length === 1 ? "ordem encontrada" : "ordens encontradas"}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground mb-4">
+        <span>
+          {filtered.length} {filtered.length === 1 ? "ordem encontrada" : "ordens encontradas"}
+        </span>
+        <span className="font-mono font-semibold text-foreground">
+          Volume total listado: {filteredFilledVolume.toLocaleString("pt-BR")} LTs
+        </span>
+      </div>
       {error ? (
         <div role="alert" className="notice text-danger">
           {error}
@@ -260,7 +367,10 @@ function HistoryPage() {
                   <td data-label="Material / destino">
                     {o.destino}
                     <div className="text-[11px] text-muted-foreground mt-1.5">
-                      {o.produtoCodigo} · {o.lote}
+                      {o.produtoCodigo} · {o.lote} ·{" "}
+                      <strong className="font-mono text-foreground">
+                        {getOrderFilledVolume(o).toLocaleString("pt-BR")} LTs
+                      </strong>
                     </div>
                   </td>
                   <td data-label="Situação">

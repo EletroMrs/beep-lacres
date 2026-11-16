@@ -120,3 +120,40 @@ export const LOADING_EVENT_LABELS = {
   retomada: "Retomada do carregamento",
   finalizacao: "Fim do carregamento",
 } as const;
+
+export const STAGE_LABELS: Record<string, string> = {
+  create: "Cadastro da ordem",
+  register: "Cadastro dos lacres",
+  release: "Liberação para conferência",
+  verify: "Conferência inicial",
+  checklist: "Checklist da carreta",
+  apply: "Aplicação dos lacres",
+  inferior: "Lacres inferiores (Saídas)",
+  superior: "Lacres superiores (Bocas)",
+  leadership: "Liberação da liderança",
+  start: "Início do carregamento",
+  pause: "Pausa do carregamento",
+  resume: "Retomada do carregamento",
+  finish: "Conclusão do carregamento",
+  driver: "Identificação do motorista",
+  gate: "Conferência da portaria",
+  finalize: "Liberação final da saída",
+};
+
+export function formatStageName(stage?: string | null): string {
+  if (!stage) return "";
+  const key = stage.trim().toLowerCase();
+  return STAGE_LABELS[key] || stage;
+}
+
+export function formatBlockReason(reason?: string | null): string | undefined {
+  if (!reason) return undefined;
+  return reason
+    .replace(/\bna etapa verify\b/gi, "na etapa de Conferência inicial")
+    .replace(/\bna etapa apply\b/gi, "na etapa de Aplicação dos lacres")
+    .replace(/\bna etapa gate\b/gi, "na etapa de Conferência da portaria")
+    .replace(/\bna etapa checklist\b/gi, "na etapa de Checklist da carreta")
+    .replace(/\bna etapa leadership\b/gi, "na etapa de Liberação da liderança")
+    .replace(/\bna etapa register\b/gi, "na etapa de Cadastro dos lacres");
+}
+

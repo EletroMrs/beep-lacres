@@ -1,4 +1,4 @@
-﻿import { Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
@@ -33,7 +33,7 @@ import { useProfile } from "@/context/ProfileContext";
 import { useI18n } from "@/context/I18nContext";
 import type { Order } from "@/types/domain";
 import { STATUS_LABELS } from "@/config/status";
-import { formatDateTime } from "@/lib/dates";
+import { computeFilledStats, formatDateTime } from "@/lib/dates";
 import { SealColorBadge } from "./SealColorBadge";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 
@@ -108,7 +108,7 @@ const PHASES = [
     name: "Bloqueadas",
     shortName: "Bloqueadas",
     statuses: ["bloqueado_divergencia", "bloqueado_checklist"],
-    route: "/orders/$id/report",
+    route: "/orders/$id/checklist",
   },
 ] as const;
 
@@ -264,6 +264,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
   const { user, profile, openLogin } = useProfile();
   const { t, getStatusLabel, getPhaseName } = useI18n();
   const [orders, setOrders] = useState<Order[]>([]),
+    [allOrders, setAllOrders] = useState<Order[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const [query, setQuery] = useState(""),
@@ -346,8 +347,9 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
       if (pending || document.hidden) return;
       pending = true;
       try {
-        const data = await listOrders(true);
+        const data = await listOrders(false);
         if (active) {
+          setAllOrders(data);
           setOrders(data.filter((o) => !["finalizado", "cancelado"].includes(o.status)));
           setNowMs(Date.now());
           setUpdated(formatDateTime(new Date().toISOString()));
@@ -415,6 +417,11 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
   const enrichedOrders = useMemo(
     () => orders.map((order) => ({ order, telemetry: computeOrderTelemetry(order, nowMs) })),
     [orders, nowMs],
+  );
+
+  const filledStats = useMemo(
+    () => computeFilledStats(allOrders, new Date(nowMs)),
+    [allOrders, nowMs],
   );
 
   const loadingCount = orders.filter((o) =>
@@ -510,6 +517,7 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
     try {
       await deleteOrder(orderToDelete.id);
       setOrders((prev) => prev.filter((item) => item.id !== orderToDelete.id));
+      setAllOrders((prev) => prev.filter((item) => item.id !== orderToDelete.id));
       toast.success(`Ordem ${orderToDelete.code} excluída com sucesso.`);
       setOrderToDelete(null);
     } catch (e) {
@@ -750,6 +758,13 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
                 <span>{t("blocked")}</span>
                 <strong>{blocked}</strong>
               </div>
+              <div className="tv-metric-chip">
+                <Truck size={15} className="text-brand" />
+                <span>{t("filledToday")}</span>
+                <strong>
+                  {filledStats.day.count} ({filledStats.day.liters.toLocaleString("pt-BR")} LTs)
+                </strong>
+              </div>
               {clock && (
                 <div className="tv-clock-pill" aria-label="Horário atual">
                   <Clock size={15} className="text-brand" />
@@ -862,6 +877,38 @@ export function OperationsDashboard({ embedded = false }: { embedded?: boolean }
               <strong className={`kpi-value ${blocked ? "text-danger" : ""}`}>{blocked}</strong>
             </div>
           </button>
+
+          <Link
+            to="/history"
+            onClick={(e) => {
+              if (!user) {
+                e.preventDefault();
+                openLogin("/history");
+              }
+            }}
+            className="kpi-card kpi-card-filled"
+            title={`Envasadas — Dia: ${filledStats.day.count} (${filledStats.day.liters.toLocaleString("pt-BR")} LTs) | Semana: ${filledStats.week.count} (${filledStats.week.liters.toLocaleString("pt-BR")} LTs) | Mês: ${filledStats.month.count} (${filledStats.month.liters.toLocaleString("pt-BR")} LTs) | Ano: ${filledStats.year.count} (${filledStats.year.liters.toLocaleString("pt-BR")} LTs)`}
+          >
+            <span className="kpi-icon is-success">
+              <FileBarChart2 size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="kpi-label">{t("filledToday")}</span>
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <strong className="kpi-value">{filledStats.day.count}</strong>
+                <span className="text-xs font-mono font-bold text-success">
+                  {filledStats.day.liters.toLocaleString("pt-BR")} LTs
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-mono text-muted-foreground">
+                <span>Sem: {filledStats.week.count}</span>
+                <span>·</span>
+                <span>Mês: {filledStats.month.count}</span>
+                <span>·</span>
+                <span>Ano: {filledStats.year.count}</span>
+              </div>
+            </div>
+          </Link>
         </div>
       )}
       {/* PIPELINE RIBBON DE 9 ETAPAS (FILTRO RÁPIDO POR ESTÁGIO) */}

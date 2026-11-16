@@ -32,6 +32,17 @@ export async function getOrderSummaries(supabase: any, activeOnly = false): Prom
   return rows.map(mapOrder);
 }
 
+function formatBlockReason(reason?: string | null): string | undefined {
+  if (!reason) return undefined;
+  return String(reason)
+    .replace(/\bna etapa verify\b/gi, "na etapa de Conferência inicial")
+    .replace(/\bna etapa apply\b/gi, "na etapa de Aplicação dos lacres")
+    .replace(/\bna etapa gate\b/gi, "na etapa de Conferência da portaria")
+    .replace(/\bna etapa checklist\b/gi, "na etapa de Checklist da carreta")
+    .replace(/\bna etapa leadership\b/gi, "na etapa de Liberação da liderança")
+    .replace(/\bna etapa register\b/gi, "na etapa de Cadastro dos lacres");
+}
+
 function mapOrder(orderRow: any) {
   const seals = orderRow.seals || [];
   const checklistRows = orderRow.checklist_responses || [];
@@ -92,7 +103,7 @@ function mapOrder(orderRow: any) {
       : undefined,
     data: orderRow.order_date || orderRow.created_at?.slice(0, 10),
     observacoes: orderRow.observations,
-    blockReason: orderRow.block_reason,
+    blockReason: formatBlockReason(orderRow.block_reason),
     blockType: orderRow.block_type,
     blockedFrom: orderRow.blocked_from,
     gateChecks: (gateChecks || []).map((g: any) => ({

@@ -58,7 +58,10 @@ export function SealScanner({
   const confirmButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null),
-    savingRef = useRef(false);
+    savingRef = useRef(false),
+    queueRef = useRef<{ code: string; source: ScanSource }[]>([]),
+    onScanRef = useRef(onScan);
+  onScanRef.current = onScan;
 
   useEffect(() => {
     const check = () => setIsMobile(detectMobileDevice());
@@ -92,7 +95,37 @@ export function SealScanner({
       setMobileKeyboardOpen(false);
       input.current?.focus();
     }
-  }, [autoFocus, disabled]);
+  }, [autoFocus, disabled, saving]);
+
+  // Captura global para leitor sem fio / coletor: se o operador estiver longe do computador
+  // e o campo tiver perdido o foco (desde que não esteja digitando em outro input), redireciona a leitura automaticamente.
+  useEffect(() => {
+    if (disabled || confirmBeforeSave || camera) return;
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if (disabled || candidateRef.current) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active === input.current) return;
+      if (
+        active &&
+        (active.tagName === "INPUT" ||
+          active.tagName === "TEXTAREA" ||
+          active.tagName === "SELECT" ||
+          active.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector(".modal-backdrop, dialog[open]:not(.order-popup)")) {
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        input.current?.focus();
+        setValue((prev) => prev + e.key);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, [disabled, confirmBeforeSave, camera]);
 
   useEffect(() => {
     if (!flash) return;
@@ -116,41 +149,55 @@ export function SealScanner({
   }
 
   async function commit(code: string, source: ScanSource) {
-    if (disabled || savingRef.current) return;
+    if (disabled) return;
+    if (savingRef.current) {
+      queueRef.current.push({ code, source });
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setFlash(null);
     setError(null);
     try {
-      await onScan(code, source);
+      await onScanRef.current(code, source);
       setFlash("ok");
       beep(true);
-      setValue("");
       candidateRef.current = null;
       setCandidate(null);
     } catch (e) {
       setFlash("err");
       beep(false);
       setError(e instanceof Error ? e.message : "Não foi possível validar o lacre.");
+      queueRef.current = [];
     } finally {
       savingRef.current = false;
-      setSaving(false);
-      focus(false);
+      const nextItem = queueRef.current.shift();
+      if (nextItem) {
+        void commit(nextItem.code, nextItem.source);
+      } else {
+        setSaving(false);
+        focus(false);
+      }
     }
   }
 
   function read(raw: string, source: ScanSource) {
     const code = normalizeSeal(raw);
-    if (!code || disabled || savingRef.current || candidateRef.current) return;
-    setValue(code);
+    if (!code || disabled || candidateRef.current) return;
     setError(null);
     setFlash(null);
     if (isMobile) setMobileKeyboardOpen(false);
     if (confirmBeforeSave) {
+      if (savingRef.current) return;
+      setValue(code);
       const next = { code, source };
       candidateRef.current = next;
       setCandidate(next);
-    } else void commit(code, source);
+    } else {
+      setValue("");
+      focus(false);
+      void commit(code, source);
+    }
   }
 
   return (
@@ -174,7 +221,7 @@ export function SealScanner({
           aria-label="Número do lacre"
           value={value}
           inputMode={isMobile ? (mobileKeyboardOpen ? "numeric" : "none") : undefined}
-          disabled={disabled || saving || !!candidate}
+          disabled={disabled || !!candidate}
           onChange={(e) => setValue(e.target.value)}
           onBlur={() => {
             if (isMobile) setMobileKeyboardOpen(false);

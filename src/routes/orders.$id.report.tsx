@@ -18,6 +18,8 @@ import {
   DEFAULT_CHECKLIST,
   LOADING_EVENT_LABELS,
   PAUSE_REASONS,
+  formatBlockReason,
+  formatStageName,
 } from "@/config/status";
 import type { AuditEvent, Order, PauseReason } from "@/types/domain";
 export const Route = createFileRoute("/orders/$id/report")({
@@ -44,6 +46,7 @@ const ACTIONS: Record<string, string> = {
   driver: "Dados do motorista registrados",
   gate: "Lacre revisado na portaria",
   finalize: "Saída liberada e processo finalizado",
+  checklist_bloqueado: "Checklist bloqueado para análise da supervisão",
   divergencia: "Bloqueio por divergência",
   unblock: "Ordem desbloqueada pelo administrador",
   cancel: "Ordem cancelada",
@@ -63,7 +66,7 @@ function eventDetails(e: AuditEvent) {
   return [
     a.lacre ? `Lacre: ${a.lacre}` : b.lacre ? `Lacre removido: ${b.lacre}` : null,
     a.codigo_lido ? `Código lido: ${a.codigo_lido}` : null,
-    a.etapa ? `Etapa: ${a.etapa}` : null,
+    a.etapa ? `Etapa: ${formatStageName(a.etapa)}` : null,
     a.cor ? `Cor: ${a.cor}` : null,
     a.itemId
       ? `${DEFAULT_CHECKLIST.find((i) => i.id === a.itemId)?.label || `Item ${a.itemId}`}: ${{ sim: "Sim", nao: "Não", na: "Não se aplica" }[String(a.resposta)] || a.resposta}`
@@ -394,7 +397,9 @@ function ReportPage() {
             <KV label="Data e hora do cadastro" value={formatDateTime(order.createdAt)} />
           </dl>
           {order.observacoes && <p className="report-note">Observações: {order.observacoes}</p>}
-          {order.blockReason && <p className="report-alert">Bloqueio: {order.blockReason}</p>}
+          {order.blockReason && (
+            <p className="report-alert">Bloqueio: {formatBlockReason(order.blockReason)}</p>
+          )}
         </Section>
         <Section number="02" title="Rastreabilidade dos seis lacres">
           <div className="report-table-wrap">

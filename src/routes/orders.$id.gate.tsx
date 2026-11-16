@@ -61,9 +61,33 @@ function GatePage() {
       </AppShell>
     );
 
-  const allowed = ["admin", "portaria"].includes(profile) && order.status === "aguardando_portaria";
+  const allowed =
+    ["admin", "lideranca", "portaria"].includes(profile) && order.status === "aguardando_portaria";
   const gateCount = order.gateChecks?.length ?? 0;
   const done = gateCount >= 3;
+
+  const hasValidDriverDraft =
+    driverName.trim().length >= 2 && formatRG(document).replace(/[^0-9X]/g, "").length >= 7;
+
+  async function persistDriverIfNeeded(currentOrder: Order): Promise<Order> {
+    const formattedDoc = formatRG(document);
+    if (
+      driverName.trim().length >= 2 &&
+      formattedDoc.replace(/[^0-9X]/g, "").length >= 7 &&
+      (currentOrder.driver?.name !== driverName.trim() ||
+        formatRG(currentOrder.driver?.document || "") !== formattedDoc)
+    ) {
+      const saved = await saveDriver(
+        id,
+        { name: driverName.trim(), document: formattedDoc },
+        { name: userName, profile },
+      );
+      setOrder(saved);
+      setDocument(formatRG(saved.driver?.document || formattedDoc));
+      return saved;
+    }
+    return currentOrder;
+  }
 
   async function scan(code: string) {
     try {
@@ -72,9 +96,19 @@ function GatePage() {
       if (refreshed) setOrder(refreshed);
       const count = refreshed?.gateChecks?.length ?? 0;
       if (count >= 3) {
-        toast.success("Os 3 lacres da portaria foram conferidos! Saída pronta para liberação.");
+        const latestOrder = refreshed ? await persistDriverIfNeeded(refreshed) : null;
+        if (latestOrder?.driver?.name && latestOrder?.driver?.document) {
+          const finalized = await finalizeOrder(id);
+          setOrder(finalized);
+          setCompletedOrder(finalized);
+          toast.success("3º lacre conferido! Saída liberada e ordem finalizada automaticamente.");
+        } else {
+          toast.success(
+            "Os 3 lacres da portaria foram conferidos! Informe o motorista para liberar a saída.",
+          );
+        }
       } else {
-        toast.success(`Lacre conferido na portaria (${count}/3)`);
+        toast.success(`Lacre ${count}/3 conferido — pode bipar o próximo`);
       }
     } catch (e) {
       await refresh();
@@ -83,8 +117,14 @@ function GatePage() {
   }
 
   async function finish() {
+    if (!order) return;
     setBusy(true);
     try {
+      const withDriver = await persistDriverIfNeeded(order);
+      if (!withDriver.driver?.name || !withDriver.driver?.document) {
+        toast.error("Informe o nome e o RG do motorista para liberar a saída.");
+        return;
+      }
       const finalized = await finalizeOrder(id);
       setOrder(finalized);
       setCompletedOrder(finalized);
@@ -135,7 +175,14 @@ function GatePage() {
             );
             setOrder(saved);
             setDocument(formatRG(saved.driver?.document || formattedDoc));
-            toast.success("Dados do motorista salvos");
+            if ((saved.gateChecks?.length ?? 0) >= 3) {
+              const finalized = await finalizeOrder(id);
+              setOrder(finalized);
+              setCompletedOrder(finalized);
+              toast.success("Motorista salvo e saída liberada!");
+            } else {
+              toast.success("Dados do motorista salvos — leitor pronto para bipar os 3 lacres");
+            }
           } catch (e) {
             toast.error(e instanceof Error ? e.message : "Erro");
           } finally {
@@ -143,17 +190,28 @@ function GatePage() {
           }
         }}
       >
-        <h2 className="font-medium mb-4">Dados do motorista</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="font-medium">Dados do motorista</h2>
+          <span className="text-xs text-muted-foreground">
+            Você pode bipar os 3 lacres no caminhão antes ou depois de preencher o motorista
+          </span>
+        </div>
         <div className="grid gap-4 md:grid-cols-[2fr_1fr_auto] items-end">
           <label className="field-label">
             Nome completo
             <input
               required
               disabled={!allowed || busy}
+              autoFocus={false}
               className="form-input mt-2"
               placeholder="Nome completo do motorista"
               value={driverName}
               onChange={(e) => setDriverName(e.target.value)}
+              onBlur={() => {
+                if (allowed && !busy && hasValidDriverDraft) {
+                  void persistDriverIfNeeded(order).catch(() => {});
+                }
+              }}
             />
           </label>
           <label className="field-label">
@@ -161,15 +219,21 @@ function GatePage() {
             <input
               required
               disabled={!allowed || busy}
+              autoFocus={false}
               maxLength={12}
               placeholder="00.000.000-0"
               className="form-input mt-2 font-mono"
               value={document}
               onChange={(e) => setDocument(formatRG(e.target.value))}
+              onBlur={() => {
+                if (allowed && !busy && hasValidDriverDraft) {
+                  void persistDriverIfNeeded(order).catch(() => {});
+                }
+              }}
             />
           </label>
           <button disabled={!allowed || busy} className="primary-button">
-            {busy ? "Salvando…" : "Salvar motorista"}
+            {busy ? "Salvando…" : done ? "Salvar e liberar saída" : "Salvar motorista"}
           </button>
         </div>
         {order.driver?.recordedAt && (
@@ -184,10 +248,10 @@ function GatePage() {
           <span className="section-icon">
             <ScanLine size={24} />
           </span>
-          <h2 className="mt-5 text-lg font-medium">Confira antes da saída</h2>
+          <h2 className="mt-5 text-lg font-medium">Leitura contínua na portaria</h2>
           <p className="page-description mb-6">
-            Bipe quaisquer três lacres na portaria, em qualquer ordem. Ao bipar 3 lacres, a saída
-            estará pronta para liberação.
+            Leitor liberado: basta ir até o caminhão e bipar os 3 lacres seguidos sem precisar
+            clicar na tela ou confirmar cada leitura.
           </p>
           <div className="flex items-center justify-between text-sm mb-3">
             <span className="text-muted-foreground">Lacres revisados na portaria</span>
@@ -201,41 +265,52 @@ function GatePage() {
           </div>
           {order.status.startsWith("bloqueado") ? (
             <div role="alert" className="notice text-danger">
-              Ordem bloqueada: {order.blockReason}. Acione o administrador.
+              Ordem bloqueada: {order.blockReason}. Acione a supervisão ou o administrador.
             </div>
           ) : !allowed ? (
             <div className="notice">
               {order.status === "finalizado"
                 ? "Revisão já concluída."
-                : "Esta conferência deve ser realizada pela portaria ou por um administrador, após o registro do motorista."}
-            </div>
-          ) : !order.driver ? (
-            <div className="notice">
-              Salve o nome e o RG do motorista para iniciar a conferência final.
+                : "Esta conferência deve ser realizada pela portaria, liderança ou administrador."}
             </div>
           ) : done ? (
             <div className="notice text-success">
               Os três lacres da portaria foram conferidos. Saída pronta para liberação.
             </div>
           ) : (
-            <SealScanner onScan={scan} placeholder="Bipe qualquer lacre na portaria" />
+            <SealScanner
+              onScan={scan}
+              autoFocus
+              confirmBeforeSave={false}
+              placeholder={`Bipe o ${gateCount + 1}º lacre diretamente (sem confirmação)`}
+            />
           )}
         </section>
 
         <section className="panel">
           <h2 className="font-medium">Verificação da saída</h2>
           <p className="page-description mb-6">
-            Cada leitura é registrada com responsável e horário.
+            Cada bip preenche automaticamente a próxima leitura e já prepara o leitor para o próximo
+            lacre.
           </p>
           <div className="space-y-3">
             {[0, 1, 2].map((index) => {
               const check = order.gateChecks?.[index];
+              const isNext = !check && index === gateCount && allowed;
               return (
                 <div
                   key={index}
-                  className={`flex items-center gap-3 rounded-xl border p-4 ${check ? "border-success/30 bg-success/5" : "border-panel-border bg-panel-elev/40"}`}
+                  className={`flex items-center gap-3 rounded-xl border p-4 transition-all ${
+                    check
+                      ? "border-success/30 bg-success/5"
+                      : isNext
+                        ? "border-brand/50 bg-brand/5 ring-2 ring-brand/15"
+                        : "border-panel-border bg-panel-elev/40"
+                  }`}
                 >
-                  <span className={`section-icon ${check ? "text-success" : ""}`}>
+                  <span
+                    className={`section-icon ${check ? "text-success" : isNext ? "text-brand" : ""}`}
+                  >
                     {check ? <Check size={19} /> : <ShieldCheck size={19} />}
                   </span>
                   <div>
@@ -243,16 +318,22 @@ function GatePage() {
                     <p className="text-xs text-muted-foreground mt-1">
                       {check
                         ? `${check.code} · ${check.checkedBy} · ${formatDateTime(check.checkedAt)}`
-                        : "Aguardando leitura física"}
+                        : isNext
+                          ? "Pronto para bipar agora…"
+                          : "Aguardando leitura física"}
                     </p>
                   </div>
-                  {check && <span className="ml-auto text-xs text-success">Conferido</span>}
+                  {check ? (
+                    <span className="ml-auto text-xs font-semibold text-success">Conferido</span>
+                  ) : isNext ? (
+                    <span className="ml-auto text-xs font-semibold text-brand">Bipe agora</span>
+                  ) : null}
                 </div>
               );
             })}
           </div>
           <button
-            disabled={!allowed || !done || !order.driver || busy}
+            disabled={!allowed || !done || (!order.driver && !hasValidDriverDraft) || busy}
             onClick={() => void finish()}
             className="primary-button mt-6 w-full"
           >

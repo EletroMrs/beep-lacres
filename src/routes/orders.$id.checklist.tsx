@@ -96,11 +96,16 @@ function ChecklistPage() {
       </AppShell>
     );
 
-  const allowed =
-    order.status === "aguardando_checklist" &&
-    ["admin", "lideranca", "operador"].includes(actor.profile);
   const canUnblock = ["admin", "lideranca"].includes(actor.profile);
-  const state = hygieneState(extras.hygieneCertDate);
+  const isBlocked =
+    order.status === "bloqueado_checklist" || order.status === "bloqueado_divergencia";
+  const allowed =
+    !["finalizado", "cancelado"].includes(order.status) &&
+    (canUnblock ||
+      (["aguardando_checklist", "bloqueado_checklist"].includes(order.status) &&
+        ["admin", "lideranca", "operador"].includes(actor.profile)));
+  const hygieneApprovedException = Boolean(order.checklist.hygieneExceptionApproved);
+  const state = hygieneApprovedException ? "valid" : hygieneState(extras.hygieneCertDate);
   const due = addCalendarMonths(extras.hygieneCertDate);
 
   async function answer(itemId: string, ans: ChecklistAnswer, observation?: string) {
@@ -161,8 +166,11 @@ function ChecklistPage() {
       if (updated.status === "aguardando_lacres_inferiores") {
         toast.success("Checklist aprovado com ressalva! Avançando para lacres inferiores.");
         await nav({ to: "/orders/$id/bottom", params: { id } });
+      } else if (updated.status === "aguardando_conferencia_inicial") {
+        toast.success("Ordem desbloqueada com ressalva! Retornando para conferência inicial.");
+        await nav({ to: "/orders/$id/verify", params: { id } });
       } else {
-        toast.success("Ressalva registrada no checklist.");
+        toast.success("Ordem desbloqueada com ressalva! Checklist liberado.");
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao desbloquear checklist");
@@ -222,23 +230,24 @@ function ChecklistPage() {
         <StatusBadge status={order.status} />
       </div>
 
-      {order.status === "bloqueado_checklist" && (
+      {isBlocked && (
         <div className="block-notice mb-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <ShieldAlert size={22} className="shrink-0 mt-0.5" />
             <div>
               <strong className="text-sm block">
-                Checklist bloqueado aguardando aprovação com ressalva
+                Ordem bloqueada — aguardando liberação da Supervisão
               </strong>
               <p className="text-xs mt-1">
-                {order.blockReason}. Um usuário de nível <strong>Liderança</strong> ou{" "}
-                <strong>Administrador / Supervisor</strong> pode registrar uma observação (ressalva)
-                e desbloquear para avançar à próxima etapa.
+                {order.blockReason || "Bloqueio por divergência ou apontamento no checklist"}. Um
+                usuário de nível <strong>Liderança / Supervisão</strong> ou{" "}
+                <strong>Administrador</strong> pode revisar o checklist abaixo, registrar a ressalva
+                e desbloquear imediatamente.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {canUnblock && order.blockType !== "hygiene_expired" ? (
+            {canUnblock ? (
               <button
                 type="button"
                 onClick={() => setUnlockModalOpen(true)}
@@ -247,16 +256,16 @@ function ChecklistPage() {
                 <LockKeyhole size={15} />
                 <span>Desbloquear com ressalva</span>
               </button>
-            ) : !canUnblock ? (
+            ) : (
               <button
                 type="button"
                 onClick={() => openLogin(`/orders/${id}/checklist`)}
-                className="secondary-button !py-2 !px-3.5 text-xs"
+                className="primary-button !py-2 !px-3.5 text-xs"
               >
                 <UserCheck size={15} />
-                <span>Entrar como Liderança / Admin</span>
+                <span>Entrar como Supervisão / Liderança para desbloquear</span>
               </button>
-            ) : null}
+            )}
           </div>
         </div>
       )}
@@ -469,7 +478,8 @@ function ChecklistPage() {
             <AlertTriangle size={20} className="text-warn shrink-0 mt-0.5" />
             <div className="text-xs leading-relaxed">
               <strong className="text-foreground block text-sm">
-                Checklist com {unapprovedNegativeItems.length} item(ns) marcado(s) como &ldquo;Não&rdquo;
+                Checklist com {unapprovedNegativeItems.length} item(ns) marcado(s) como
+                &ldquo;Não&rdquo;
               </strong>
               <span className="text-muted-foreground">
                 Conclua o preenchimento de todos os itens e clique no botão abaixo para solicitar a
@@ -481,32 +491,65 @@ function ChecklistPage() {
         )}
 
         {order.status === "aguardando_checklist" ? (
-          <button
-            type="button"
-            disabled={!allowed || busy || certificateBusy || !allAnswered || state !== "valid"}
-            onClick={() => void finalize()}
-            className="primary-button mt-6 w-full"
-          >
-            {busy
-              ? "Processando checklist…"
-              : hasUnapprovedNegative
-                ? "Solicitar aprovação do checklist (bloquear para análise de ressalva)"
-                : "Aprovar checklist e prosseguir para lacres inferiores"}
-          </button>
-        ) : (
-          order.status === "bloqueado_checklist" &&
-          canUnblock &&
-          order.blockType !== "hygiene_expired" && (
+          <div className="mt-6 flex flex-col sm:flex-row gap-3">
             <button
               type="button"
-              onClick={() => setUnlockModalOpen(true)}
-              className="primary-button mt-6 w-full"
+              disabled={!allowed || busy || certificateBusy || !allAnswered || state !== "valid"}
+              onClick={() => void finalize()}
+              className="primary-button flex-1"
             >
-              <LockKeyhole size={16} />
-              <span>Aprovar com ressalva e avançar para lacres inferiores</span>
+              {busy
+                ? "Processando checklist…"
+                : hasUnapprovedNegative
+                  ? "Solicitar aprovação do checklist (bloquear para análise de ressalva)"
+                  : "Aprovar checklist e prosseguir para lacres inferiores"}
             </button>
-          )
-        )}
+            {canUnblock && (hasUnapprovedNegative || state === "expired") && (
+              <button
+                type="button"
+                disabled={busy || certificateBusy}
+                onClick={() => setUnlockModalOpen(true)}
+                className="secondary-button !border-brand !text-brand"
+              >
+                <LockKeyhole size={16} />
+                <span>Desbloquear / Aprovar com ressalva</span>
+              </button>
+            )}
+          </div>
+        ) : isBlocked ? (
+          <div className="mt-6 flex flex-col sm:flex-row gap-3">
+            {canUnblock ? (
+              <button
+                type="button"
+                onClick={() => setUnlockModalOpen(true)}
+                className="primary-button flex-1"
+              >
+                <LockKeyhole size={16} />
+                <span>Desbloquear com ressalva e liberar etapa</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openLogin(`/orders/${id}/checklist`)}
+                className="primary-button flex-1"
+              >
+                <UserCheck size={16} />
+                <span>Entrar como Supervisão / Liderança para desbloquear</span>
+              </button>
+            )}
+            {canUnblock && allAnswered && state === "valid" && !hasUnapprovedNegative && (
+              <button
+                type="button"
+                disabled={busy || certificateBusy}
+                onClick={() => void finalize()}
+                className="secondary-button"
+              >
+                <CheckCircle2 size={16} />
+                <span>Aprovar checklist e avançar</span>
+              </button>
+            )}
+          </div>
+        ) : null}
       </section>
 
       {/* =======================================================================
@@ -563,11 +606,7 @@ function ChecklistPage() {
             </p>
 
             <div className="mt-6 flex flex-wrap justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setNaoModal(null)}
-                className="secondary-button"
-              >
+              <button type="button" onClick={() => setNaoModal(null)} className="secondary-button">
                 Cancelar
               </button>
               <button type="submit" className="primary-button">
@@ -595,9 +634,7 @@ function ChecklistPage() {
                 </span>
                 <div>
                   <span className="eyebrow">LIBERAÇÃO POR LIDERANÇA / ADMINISTRAÇÃO</span>
-                  <h2 className="text-lg font-bold mt-0.5">
-                    Desbloquear checklist com ressalva
-                  </h2>
+                  <h2 className="text-lg font-bold mt-0.5">Desbloquear checklist com ressalva</h2>
                 </div>
               </div>
               <button
@@ -663,9 +700,7 @@ function ChecklistPage() {
               <button type="submit" disabled={unlockBusy} className="primary-button">
                 <LockKeyhole size={16} />
                 <span>
-                  {unlockBusy
-                    ? "Liberando…"
-                    : "Confirmar ressalva e avançar para próxima etapa"}
+                  {unlockBusy ? "Liberando…" : "Confirmar ressalva e avançar para próxima etapa"}
                 </span>
               </button>
             </div>

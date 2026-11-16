@@ -90,6 +90,9 @@ export interface ChecklistData {
   inmetroNext?: string;
   hygieneCertDate?: string;
   hygieneCertValidity?: string;
+  hygieneExceptionApproved?: boolean;
+  hygieneExceptionBy?: string;
+  hygieneExceptionReason?: string;
   approvedAt?: string;
   approvedBy?: string;
 }

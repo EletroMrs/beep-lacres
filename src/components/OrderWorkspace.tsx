@@ -1,4 +1,4 @@
-﻿import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { ShieldAlert, LockKeyhole, Check, X, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,15 +9,43 @@ import type { Order } from "@/types/domain";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 
 const STEPS = [
-  ["aguardando_cadastro_lacres", "Cadastro"],
-  ["aguardando_conferencia_inicial", "Conferência"],
-  ["aguardando_checklist", "Checklist"],
-  ["aguardando_lacres_inferiores", "Saídas"],
-  ["aguardando_lideranca", "Liderança"],
-  ["liberado_para_carregamento", "Carga"],
-  ["aguardando_lacres_superiores", "Bocas"],
-  ["aguardando_portaria", "Motorista e portaria"],
-];
+  ["aguardando_cadastro_lacres", "Cadastro", "seals"],
+  ["aguardando_conferencia_inicial", "Conferência", "verify"],
+  ["aguardando_checklist", "Checklist", "checklist"],
+  ["aguardando_lacres_inferiores", "Saídas", "bottom"],
+  ["aguardando_lideranca", "Liderança", "release"],
+  ["liberado_para_carregamento", "Carga", "loading"],
+  ["aguardando_lacres_superiores", "Bocas", "top"],
+  ["aguardando_portaria", "Motorista e portaria", "gate"],
+] as const;
+
+function routeForOrderStatus(status?: string): string {
+  switch (status) {
+    case "rascunho":
+    case "aguardando_cadastro_lacres":
+      return "/orders/$id/seals";
+    case "aguardando_conferencia_inicial":
+      return "/orders/$id/verify";
+    case "aguardando_checklist":
+    case "bloqueado_checklist":
+      return "/orders/$id/checklist";
+    case "aguardando_lacres_inferiores":
+      return "/orders/$id/bottom";
+    case "aguardando_lideranca":
+      return "/orders/$id/release";
+    case "liberado_para_carregamento":
+    case "em_carregamento":
+    case "carregamento_pausado":
+      return "/orders/$id/loading";
+    case "aguardando_lacres_superiores":
+      return "/orders/$id/top";
+    case "aguardando_motorista":
+    case "aguardando_portaria":
+      return "/orders/$id/gate";
+    default:
+      return "/orders/$id/checklist";
+  }
+}
 
 export function OrderWorkspace({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -71,24 +99,24 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
       : source;
   const current = stage === "finalizado" ? STEPS.length : STEPS.findIndex((s) => s[0] === stage);
 
+  const canUnblock = ["admin", "lideranca"].includes(actor.profile);
+  const isAdmin = actor.profile === "admin";
+
   const permitted =
     page === "report" ||
+    page === "checklist" ||
+    (blocked && canUnblock) ||
     (page === "seals" || page === "release"
       ? ["admin", "lideranca"]
       : page === "gate" || page === "driver"
         ? ["admin", "portaria"]
-        : page === "checklist"
-          ? ["admin", "lideranca", "operador"]
-          : ["admin", "operador"]
+        : ["admin", "lideranca", "operador"]
     ).includes(actor.profile);
 
   const readonly =
     page !== "report" &&
     page !== "checklist" &&
     (blocked || ["finalizado", "cancelado"].includes(order.status) || !permitted);
-
-  const canUnblock = ["admin", "lideranca"].includes(actor.profile);
-  const isAdmin = actor.profile === "admin";
 
   async function handleDeleteOrder() {
     if (!id) return;
@@ -112,14 +140,17 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
           {order.code}
         </span>
         <div className="order-progress flex-1 !mb-0" aria-label="Etapas da ordem">
-          {STEPS.map(([key, label], i) => (
-            <div
+          {STEPS.map(([key, label, slug], i) => (
+            <button
               key={key}
-              className={`progress-step ${i === current ? "current" : i < current ? "complete" : ""}`}
+              type="button"
+              onClick={() => void nav({ to: `/orders/$id/${slug}`, params: { id } })}
+              className={`progress-step cursor-pointer text-left ${page === slug ? "current" : i === current ? "current" : i < current ? "complete" : ""}`}
+              title={`Ir para etapa: ${label}`}
             >
               <span>{i < current ? <Check size={11} /> : i + 1}</span>
               <p>{label}</p>
-            </div>
+            </button>
           ))}
         </div>
 
@@ -141,23 +172,30 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
           <div className="flex-1">
             <strong className="text-sm">Ordem bloqueada</strong>
             <p className="mt-1 text-xs">
-              {order.blockReason}. A continuidade depende da liberação com ressalva pela Liderança
-              ou Administrador.
+              {order.blockReason}. A continuidade depende da liberação com ressalva pela Supervisão
+              (Liderança ou Administrador).
             </p>
           </div>
-          {canUnblock && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               className="secondary-button"
-              onClick={() =>
-                order.blockType === "hygiene_expired" ? nav({ to: "/admin" }) : setOpen(true)
-              }
+              onClick={() => void nav({ to: "/orders/$id/checklist", params: { id } })}
             >
-              <LockKeyhole size={14} />
-              {order.blockType === "hygiene_expired"
-                ? "Revisar certificado"
-                : "Desbloquear com ressalva"}
+              Checklist da carreta
             </button>
-          )}
+            {canUnblock ? (
+              <button type="button" className="primary-button" onClick={() => setOpen(true)}>
+                <LockKeyhole size={14} />
+                Desbloquear com ressalva
+              </button>
+            ) : (
+              <button type="button" className="primary-button" onClick={() => openLogin(pathname)}>
+                <LockKeyhole size={14} />
+                Entrar como Supervisão para desbloquear
+              </button>
+            )}
+          </div>
         </div>
       )}
       {!permitted && (
@@ -195,11 +233,7 @@ export function OrderWorkspace({ children }: { children: ReactNode }) {
                 );
                 toast.success("Ordem desbloqueada com ressalva");
                 setOpen(false);
-                if (updated.status === "aguardando_lacres_inferiores") {
-                  await nav({ to: "/orders/$id/bottom", params: { id } });
-                } else {
-                  await nav({ to: "/" });
-                }
+                await nav({ to: routeForOrderStatus(updated.status), params: { id } });
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Erro");
               } finally {

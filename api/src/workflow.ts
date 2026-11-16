@@ -120,21 +120,6 @@ app.use("/*", async (c, next) => {
     );
   }
   c.set("actor", actor);
-  if (
-    c.req.method !== "GET" &&
-    !c.req.path.includes("/auth/") &&
-    ["admin", "lideranca"].includes(actor.role) &&
-    /\/unblock$/.test(c.req.path) &&
-    !(await masterValid(c, actor.id))
-  )
-    return c.json(
-      {
-        success: false,
-        code: "MASTER_REQUIRED",
-        error: "Confirme a sua senha de usuário para desbloquear a ordem.",
-      },
-      403,
-    );
   await next();
 });
 app.get("/auth/me", (c) =>
@@ -485,10 +470,7 @@ function redact(order: any, role: string) {
   return order;
 }
 app.get("/loading-orders", async (c) => {
-  const orders = await getOrderSummaries(
-    c.get("supabase"),
-    c.get("actor").role === "guest" || c.req.query("active") === "true",
-  );
+  const orders = await getOrderSummaries(c.get("supabase"), c.req.query("active") === "true");
   return c.json({
     success: true,
     data: orders.map((o) => redact(o, c.get("actor").role)),
